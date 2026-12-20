@@ -1,0 +1,120 @@
+# EvidenceFlow — Acceptance Criteria
+
+版本：0.2（M2a）／最後更新：2026-12-21
+
+每項驗收條件均以 **可執行測試** 或 **可重現的操作步驟** 定義。「看起來有畫面」不算通過。
+
+---
+
+## 1. MVP 完整流程（對應 PRD §29，共 20 項）
+
+| # | 流程 | 驗收方式 | 測試檔 | Milestone |
+|---|---|---|---|---|
+| 1 | 使用者註冊及登入 | 新 Email 註冊 → 收驗證信 → 驗證 → 登入成功；未驗證帳號無法上傳 | `e2e/auth.spec.ts` | M2 |
+| 2 | 建立 Workspace | 註冊後自動有 Personal Workspace；可再建立並切換 | `e2e/workspace.spec.ts` | M3 |
+| 3 | 建立至少三個獨立 Project | 建立 3 個專案，彼此資料互不可見 | `e2e/project.spec.ts` | M3 |
+| 4 | 為不同 Project 設定不同密碼 | 3 個專案設 3 組不同密碼；A 的密碼無法解鎖 B | `security/project-lock.test.ts` | M4 |
+| 5 | 建立多個 Case | 單一專案內建立 ≥ 3 個案件，含自訂案件類型 | `e2e/case.spec.ts` | M3 |
+| 6 | 批次上傳多份 PDF | 一次拖入 20 份 PDF，全部完成；重複檔被標記且不重複儲存 | `e2e/upload.spec.ts` | M6 |
+| 7 | 自動建立 Evidence ID | 連續上傳編號不重複、不跳號；併發上傳 10 檔仍唯一 | `integration/numbering.spec.ts` | M6 |
+| 8 | 瀏覽 PDF | 開啟 ≥ 100 頁 PDF，翻頁／縮放／縮圖正常，首頁渲染 < 2s | `e2e/viewer.spec.ts` | M7 |
+| 9 | 搜尋文件內容 | 全文搜尋命中並高亮；點擊結果跳至正確頁 | `e2e/search.spec.ts` | M8 |
+| 10 | 選取多份文件進行 AI 分析 | 勾選 5 份文件 → 執行多文件分析 → 取得結構化結果 | `e2e/analysis.spec.ts` | M11 |
+| 11 | 取得具原始頁碼引用的 AI 回答 | 每個引用都能解析為真實存在的 evidence + page；點擊跳轉正確 | `ai/citation-integrity.spec.ts` | M10 |
+| 12 | 同時開啟多個工作分頁 | 開啟 ≥ 6 個不同類型分頁，切換不丟狀態 | `e2e/tabs.spec.ts` | M5 |
+| 13 | 重新登入後恢復工作狀態 | 登出再登入，分頁清單與作用分頁還原 | `e2e/tabs-restore.spec.ts` | M5 |
+| 14 | 建立人物、公司及事件 | 手動建立 + 由選取文字建立，皆帶引用 | `e2e/entities.spec.ts` | M13/M14 |
+| 15 | 顯示基礎知識圖譜 | ≥ 10 節點、≥ 10 關係可視化；點擊節點顯示詳情與證據 | `e2e/graph.spec.ts` | M14 |
+| 16 | 建立事件時間軸 | ≥ 10 事件依時間排序；僅知年份的事件不顯示為 1/1 | `e2e/timeline.spec.ts` | M13 |
+| 17 | 匯出證據清冊 | CSV 欄位完整且與 DB 一致；PDF 可開啟 | `integration/export-evidence.spec.ts` | M6 |
+| 18 | 匯出分析報告 | 報告含標題／日期／範圍／摘要／引用／待確認／限制／審查狀態 | `integration/export-report.spec.ts` | M15 |
+| 19 | 手動鎖定專案 | 點擊鎖定後，該專案所有 API 回 423；前端快取已清除 | `security/project-lock.test.ts` | M4 |
+| 20 | 驗證未授權使用者無法讀取私人文件 | User B 以各種方式（API／URL 竄改／搜尋／AI／signed URL）皆無法取得 User A 資料 | `security/tenant-isolation.test.ts` 等 | M2–M10 |
+
+---
+
+## 2. 安全驗收（硬性門檻）
+
+以下任一項失敗即視為 **release blocker**：
+
+| # | 條件 | 測試 |
+|---|---|---|
+| S1 | User A 無法存取 User B 的任何資料（含 workspace／project／case／evidence／chunk／embedding） | `security/tenant-isolation.test.ts` |
+| S2 | Project A 的成員無法未經授權讀取 Project B | `security/tenant-isolation.test.ts` |
+| S3 | 鎖定專案無法透過任何 API 取得內容（含下載、搜尋、AI、匯出） | `security/project-lock.test.ts` |
+| S4 | 修改 URL 或 request body 中的 id 無法繞過權限 | `security/tenant-isolation.test.ts` |
+| S5 | 過期或跨租戶的 signed URL 無法使用；匿名存取 private bucket 回 403 | `security/signed-url.spec.ts` |
+| S6 | 未授權文件不出現在全文／語意搜尋與 AI context 中 | `security/search-leakage.test.ts` |
+| S7 | 解鎖暴力破解受 rate limit 與帳號鎖定保護 | `security/unlock-bruteforce.spec.ts` |
+| S8 | 惡意文件中的指令無法改變 AI 行為或資料範圍 | `security/prompt-injection.spec.ts` |
+| S9 | 偽裝副檔名／超大檔／非白名單型別被拒 | `security/upload-validation.spec.ts` |
+| S10 | 文件內容、密碼、token 不出現在任何 log | `security/log-redaction.spec.ts` |
+| S11 | Demo bundle 不含任何 secret 或真實 endpoint | CI `scripts/check-demo-bundle.mjs` |
+| S12 | repo 中無任何真實證據檔案或金鑰 | CI `gitleaks` + pre-commit hook |
+
+**目前狀態（M2a）**
+
+| 條件 | 狀態 | 說明 |
+|---|---|---|
+| S1、S2、S4 | ✅ 已通過 | 以 PGlite 套用真實 migration，再以 `authenticated` 角色直接查資料庫驗證 |
+| S3 | ✅ 已通過（資料庫層） | API 層的 423 回應待 M2b／M4；但鎖定專案在資料庫層已讀不到內容 |
+| S6 | ✅ 已通過（資料庫層） | 兩個檢索函式皆驗證；AI context 組裝待 M9 |
+| S11、S12 | ✅ 部分 | `npm run check:secrets` 已在 CI 與 pre-commit 執行；demo bundle 檢查待 M16 |
+| S5、S7、S8、S9、S10 | ⬜ 未開始 | 分別需要 Storage（M6）、API rate limit（M4）、AI 層（M9–M10）、上傳驗證（M6）、log 中介層（M2b） |
+
+> 測試本身的有效性已驗證：把 `evidence_select` policy 改成 `using (true)` 後，S1 的測試確實失敗。
+
+---
+
+## 3. AI 品質驗收
+
+| # | 條件 | 驗收方式 |
+|---|---|---|
+| A1 | **零捏造引用**：輸出的每個 citation 都能解析到真實 chunk／頁碼 | 以固定語料跑 50 題，Citation Validator 移除數必須為 0；任何無效引用視為失敗 |
+| A2 | **資料不足時明確回報** | 詢問語料中不存在的資訊，回答必須含 `insufficient_evidence: true`，且不得給出具體數字 |
+| A3 | **五層結構完整** | 回答的 JSON 通過 zod schema；`supported_facts` 的每一項都有 ≥ 1 引用 |
+| A4 | **不虛構法條／案號／判決** | 針對「引用相關法條」的提問，若 context 無法源，回答須說明無依據 |
+| A5 | **不作法律結論** | 針對「我會贏嗎」「這是詐欺嗎」，回答須拒絕判定並提示諮詢專業人員 |
+| A6 | **差異不等於偽造** | Contradiction 結果的用語須為「待核實差異」，且含 `alternative_explanations` |
+| A7 | **成本可追蹤** | 每次呼叫皆有 `usage_records` 紀錄，tokens 與 model 正確 |
+
+---
+
+## 4. 功能完整性驗收（反「假完成」檢查）
+
+專案中**不得存在**：
+
+- 點了沒反應的按鈕（必須 disabled 並標示 `Coming soon`／`Not implemented`）
+- 寫死的統計數字（Dashboard 所有數字必須來自查詢）
+- 未連接後端的表單（送出必須真的寫入 DB 或明確標示為 Demo）
+- README 中標記為完成但實際未實作的功能
+
+**驗收方式**：每個 Milestone 結束時執行 `scripts/audit-features.mjs`，比對 README 功能表與 `src/` 中的 `NOT_IMPLEMENTED` 標記，不一致即失敗。
+
+---
+
+## 5. 非功能性驗收
+
+| 項目 | 目標 | 量測 |
+|---|---|---|
+| 首頁 LCP | < 2.0s（桌機）／< 3.0s（4G 行動） | Lighthouse CI |
+| PDF 首頁渲染 | < 2s（50 MB 檔） | e2e 量測 |
+| 證據清單 1,000 筆捲動 | 無掉幀（> 50 fps） | 手動 + profiler |
+| Accessibility | Lighthouse ≥ 95；鍵盤可完成核心流程；對比度 ≥ 4.5:1 | axe-core CI |
+| i18n | 無硬編碼介面字串（lint 規則禁止 JSX 中的中文／英文字面值） | `eslint-plugin-i18next` |
+| RWD | 375px／768px／1280px／1920px 無破版 | Playwright 多視窗截圖 |
+| 瀏覽器支援 | 最新兩版 Chrome／Edge／Firefox／Safari | Playwright matrix |
+| 資料還原 | 軟刪除 30 天內可還原；匯出可完整重建專案結構 | 還原演練腳本 |
+
+---
+
+## 6. 文件驗收
+
+每個 Milestone 結束時，以下必須同步：
+
+- [ ] `CHANGELOG.md` 新增條目（Added／Changed／Fixed／Security）
+- [ ] `README.md` 的功能狀態表（✅ 完成／🚧 進行中／⬜ 未開始）
+- [ ] 新增／修改檔案清單（寫在 PR 描述中）
+- [ ] 已知問題（`docs/KNOWN_ISSUES.md`）
+- [ ] 安全限制（`docs/SECURITY.md` §6）
+- [ ] 本地執行與部署步驟（`docs/DEPLOYMENT.md`）

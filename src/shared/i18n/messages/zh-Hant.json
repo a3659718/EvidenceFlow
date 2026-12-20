@@ -1,0 +1,61 @@
+{
+  "app": {
+    "name": "EvidenceFlow",
+    "tagline": "Connect Evidence. Discover Relationships. Build the Truth.",
+    "description": "AI 調查與證據情報工作平台"
+  },
+  "theme": {
+    "label": "主題",
+    "light": "淺色",
+    "dark": "深色",
+    "system": "跟隨系統"
+  },
+  "locale": {
+    "label": "語言",
+    "switchTo": "切換語言"
+  },
+  "home": {
+    "statusHeading": "目前開發狀態",
+    "phase": "Phase 1 · M1 — 應用程式骨架",
+    "phaseNote": "本頁是 M1 的實作成果：Next.js App Router、Tailwind 設計 tokens、繁中／英文 i18n、亮色／深色／跟隨系統主題，以及型別檢查、Lint 與測試流程。",
+    "worksNowHeading": "現在已可運作",
+    "worksNow": {
+      "i18n": "繁體中文與英文切換，選擇會保存於 cookie 並在重新整理後維持",
+      "theme": "淺色／深色／跟隨系統主題切換，選擇會保存於 localStorage",
+      "tokens": "設計 tokens 與無障礙 focus ring",
+      "tooling": "TypeScript strict、ESLint 模組邊界規則、Vitest、Playwright、GitHub Actions CI"
+    },
+    "notYetHeading": "尚未實作",
+    "notYet": {
+      "auth": "帳號註冊與登入（M2）",
+      "workspace": "Workspace／Project／Case 管理（M3）",
+      "lock": "專案密碼保護（M4）",
+      "tabs": "多分頁工作區（M5）",
+      "evidence": "證據上傳與 PDF 檢視（M6–M7）",
+      "ai": "AI 分析與引用（M9–M11）"
+    },
+    "docsHeading": "設計文件",
+    "docsNote": "完整規格位於倉庫的 docs/ 目錄。",
+    "roadmapLink": "開發路線圖",
+    "architectureLink": "系統架構",
+    "securityLink": "安全設計"
+  },
+  "legal": {
+    "aiDisclaimer": "AI 分析結果可能有誤，不構成法律意見，使用前須由專業人員審查。",
+    "lockDisclaimer": "專案密碼是帳號之外的額外保護，可防止他人在您已登入的裝置上開啟本專案。這不是端對端加密。",
+    "hashDisclaimer": "SHA-256 僅證明檔案自上傳後未被竄改，不證明文件內容真實或具法律證據能力。",
+    "differenceDisclaimer": "資料差異不代表偽造或不法行為；系統僅標示待核實差異。"
+  },
+  "common": {
+    "loading": "載入中…",
+    "notImplemented": "尚未實作",
+    "comingSoon": "即將推出",
+    "learnMore": "了解更多"
+  },
+  "errors": {
+    "generic": "發生錯誤，請稍後再試。",
+    "notFound": "找不到頁面",
+    "notFoundDescription": "您要找的頁面不存在，或您沒有存取權限。",
+    "backHome": "回到首頁"
+  }
+}

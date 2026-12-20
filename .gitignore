@@ -1,0 +1,75 @@
+# === Secrets（最高優先，絕不可提交） ===
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+.supabase/
+
+# === 真實證據與個資（絕不可提交） ===
+sample-data/private/
+evidence/
+uploads/
+*.pdf
+*.docx
+*.xlsx
+*.eml
+*.mp3
+*.wav
+*.m4a
+# demo 用的虛構樣本例外（需人工確認內容為虛構）
+!src/modules/demo/fixtures/**/*.pdf
+!docs/assets/**/*.pdf
+
+# === Node / Next.js ===
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.turbo/
+
+# === 測試與工具 ===
+coverage/
+playwright-report/
+test-results/
+.nyc_output/
+blob-report/
+.playwright/
+
+# === Python（Phase 4 worker） ===
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# === Docker / 本地資料 ===
+data/
+backups/
+*.sqlite
+*.db
+
+# === 編輯器與系統 ===
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.shared.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# === 日誌 ===
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs/
+
+# === Vercel ===
+.vercel

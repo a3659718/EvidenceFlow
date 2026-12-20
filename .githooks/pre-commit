@@ -1,0 +1,27 @@
+#!/bin/sh
+# EvidenceFlow pre-commit hook.
+# Install with: npm run hooks:install   (also runs automatically after npm install)
+
+set -e
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$staged" ] && exit 0
+
+fail() {
+  echo "pre-commit: $1" >&2
+  echo "Use 'git commit --no-verify' only if you are certain this is safe." >&2
+  exit 1
+}
+
+# 1. Never commit environment files (except the example).
+echo "$staged" | grep -E '(^|/)\.env' | grep -v '\.env\.example$' > /dev/null 2>&1 \
+  && fail "an .env file is staged — secrets must not enter the repository"
+
+# 2. Never commit evidence-like documents (docs/SECURITY.md T15).
+echo "$staged" | grep -iE '\.(pdf|docx|xlsx|eml|mp3|wav|m4a)$' > /dev/null 2>&1 \
+  && fail "a document/media file is staged — real evidence must never be committed"
+
+# 3. Scan for exposed credentials.
+node scripts/check-env-exposure.mjs || fail "secret exposure check failed"
+
+exit 0

@@ -1,0 +1,197 @@
+# EvidenceFlow
+
+**Connect Evidence. Discover Relationships. Build the Truth.**
+
+EvidenceFlow — AI Investigation & Evidence Intelligence Platform
+
+一套把零散文件轉換成「可查證、可追溯、可關聯」事實網路的 AI 調查與證據情報工作平台。適用於律師、企業法務、稽核、調查記者、盡職調查與理賠人員，以及需要整理自身案件資料的一般使用者。
+
+---
+
+## ⚠️ 目前狀態：Phase 1 · M1 完成、M2a 完成
+
+**應用程式骨架 ＋ 完整資料庫與權限層 ＋ 完整設計文件。**
+
+- `npm run dev` 可看到首頁、切換語言與主題。
+- `npm run test:security` 會在 Node 行程內啟動真實 PostgreSQL、套用全部 migration，並以 `authenticated` 角色直接驗證 RLS 政策（51 項）。
+- **尚無**使用者介面可用的帳號、專案或證據功能 —— 認證流程（M2b）需要 Supabase 專案才能實作。
+
+Phase 0 的設計文件：
+
+| 文件 | 內容 | 狀態 |
+|---|---|---|
+| [docs/PRD.md](docs/PRD.md) | 產品需求、使用者、功能優先級、商業化架構 | ✅ |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 系統架構、模組邊界、授權管線、AI 層、RAG | ✅ |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | 40+ 資料表、ER Diagram、RLS policies | ✅ |
+| [docs/API_SPEC.md](docs/API_SPEC.md) | 全部 REST／SSE 端點、錯誤碼、結構化輸出 schema | ✅ |
+| [docs/SECURITY.md](docs/SECURITY.md) | 威脅模型（20 項）、控制措施、安全測試清單 | ✅ |
+| [docs/UI_WIREFRAME.md](docs/UI_WIREFRAME.md) | 版面、設計 tokens、關鍵畫面、元件清單、i18n | ✅ |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Phase 0–5／M1–M20 里程碑與完成定義 | ✅ |
+| [docs/ACCEPTANCE_CRITERIA.md](docs/ACCEPTANCE_CRITERIA.md) | MVP 20 項流程、安全門檻、AI 品質門檻 | ✅ |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 本地／Vercel／Supabase／Demo／Docker 部署 | ✅ |
+| [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) | 已知問題與限制 | ✅ |
+| docs/USER_GUIDE.md | 使用手冊 | ⬜ 待 Phase 5 |
+
+---
+
+## 功能狀態
+
+✅ 已完成　🚧 進行中　⬜ 未開始
+
+### Phase 1 — Application Foundation
+| 功能 | 狀態 | Milestone |
+|---|---|---|
+| Next.js 骨架、TypeScript strict、Tailwind 設計 tokens | ✅ | M1 |
+| i18n（繁中／英文）、Light/Dark/System 主題 | ✅ | M1 |
+| ESLint 模組邊界規則、Vitest、Playwright、CI、金鑰外洩檢查 | ✅ | M1 |
+| 資料庫 Migration（40 張表）、RLS policies、Seed | ✅ | M2a |
+| RLS 安全測試（PGlite，51 項） | ✅ | M2a |
+| 註冊／登入／Email 驗證 | ⬜ | M2b（需 Supabase 專案） |
+| Workspace / Project / Case 管理 | ⬜ | M3 |
+| Dashboard（真實統計） | ⬜ | M3 |
+| 專案密碼保護與解鎖工作階段 | ⬜ | M4 |
+| 多分頁工作區與狀態還原 | ⬜ | M5 |
+
+### Phase 2 — Evidence Management
+| 功能 | 狀態 | Milestone |
+|---|---|---|
+| 批次／拖曳上傳、SHA-256、重複偵測、自動編號 | ⬜ | M6 |
+| Evidence Library、Metadata、證據↔案件關聯 | ⬜ | M6 |
+| PDF Viewer、高亮註解、引用建立與跳轉 | ⬜ | M7 |
+| 文件處理管線（狀態機、重試、批次） | ⬜ | M8 |
+| 證據清冊匯出 | ⬜ | M8 |
+
+### Phase 3 — AI Intelligence
+| 功能 | 狀態 | Milestone |
+|---|---|---|
+| AI Provider Interface（多家可切換） | ⬜ | M9 |
+| Chunking／Embedding／Hybrid RAG／Citation Validator | ⬜ | M9 |
+| AI Chat with Evidence（五層結構化回答） | ⬜ | M10 |
+| 多文件與跨案件分析 | ⬜ | M11 |
+| OCR | ⬜ | M12 |
+
+### Phase 4 — Investigation Features
+| 功能 | 狀態 | Milestone |
+|---|---|---|
+| Timeline（含日期精確度） | ⬜ | M13 |
+| Entity Management、Knowledge Graph | ⬜ | M14 |
+| Contradiction Detection、Evidence Gap、Evidence Matrix | ⬜ | M15 |
+| Investigation Board、Report Generator | ⬜ | M15 |
+
+### Phase 5 — Deployment & Commercialization
+| 功能 | 狀態 | Milestone |
+|---|---|---|
+| Public Demo（完全隔離） | ⬜ | M16 |
+| PWA、RWD、效能最佳化 | ⬜ | M17 |
+| 用量計量與方案限制 | ⬜ | M18 |
+| 安全測試套件 | ⬜ | M19 |
+| Self-hosted（Docker Compose） | ⬜ | M20 |
+
+> 本表由 `scripts/audit-features.mjs` 於每個 Milestone 結束時檢查，不允許標記為完成但未實作的功能。
+
+---
+
+## 技術選型
+
+**Frontend**　Next.js (App Router) · React · TypeScript · Tailwind CSS · Radix UI + cva（shadcn/ui 風格元件，但對應本專案自有的 design tokens，不使用 shadcn CLI 產生的變數名） · Lucide · next-intl · next-themes · Zustand · TanStack Query/Table · React Hook Form · Zod · PDF.js · Cytoscape.js · Recharts · IndexedDB
+
+> 其中 Zustand、TanStack、React Hook Form、PDF.js、Cytoscape、Recharts、IndexedDB 將於需要它們的 Milestone 才加入相依套件，避免安裝未使用的套件。
+
+**Backend**　Next.js Route Handlers · Supabase (Auth / PostgreSQL / Private Storage / RLS / pgvector)　｜　Phase 4+：Python FastAPI · PyMuPDF · PaddleOCR · Whisper
+
+**AI**　統一 `AIProvider` interface，支援 OpenAI / Anthropic / Gemini / OpenAI-compatible / Ollama。所有金鑰僅存於伺服器端。
+
+**Deployment**　GitHub Actions · Vercel · Supabase · Docker Compose
+
+詳見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+---
+
+## 三種部署模式
+
+| | Mode A — Public Demo | Mode B — Private Cloud | Mode C — Self-hosted |
+|---|---|---|---|
+| 登入 | 不需要 | 必要 | 必要 |
+| 資料 | 虛構、靜態 | 使用者真實資料 | 使用者真實資料 |
+| AI | 預先產生的樣本 | 真實 Provider | 本地模型／自選 |
+| 部署 | GitHub Pages | Vercel + Supabase | Docker Compose |
+
+Demo 模式與私人資料**完全隔離**，且匿名使用者無法觸發任何 AI 計費。
+
+---
+
+## 本地執行
+
+需求：Node.js ≥ 20（本專案以 26 開發，見 `.nvmrc`）。
+
+```powershell
+npm install
+```
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+```powershell
+npm run dev
+```
+
+開啟 http://localhost:3000 。M1 階段不需要 Supabase 或任何 API Key 即可執行。
+
+### 檢查與測試
+
+```powershell
+npm run check
+```
+
+（依序執行 `typecheck`、`lint`、單元測試與金鑰外洩檢查。）
+
+```powershell
+npm run test:security
+```
+
+（在 Node 行程內啟動 PostgreSQL、套用 `supabase/migrations/`，驗證 RLS 政策。不需要 Docker 或 Supabase 帳號。）
+
+```powershell
+npx playwright install chromium; npm run test:e2e
+```
+
+E2E 測試會自行建置並以 production 模式啟動應用程式後再執行，原因見 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) K5。
+
+`npm install` 會自動安裝 git pre-commit hook（阻擋 `.env`、PDF／音訊等證據檔與外洩金鑰進入版本庫）。
+
+> 完整部署步驟（含 Supabase 設定）見 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+
+---
+
+## 安全與隱私
+
+安全性在本專案屬於 P0 需求。核心控制包括：伺服器端授權管線、PostgreSQL Row Level Security、租戶隔離、私有 Storage 與短效簽名 URL、Argon2id 密碼雜湊、速率限制、CSP、Prompt Injection 緩解、Citation Validator、稽核紀錄。
+
+完整威脅模型與測試清單見 [docs/SECURITY.md](docs/SECURITY.md)。
+
+### 重要限制（誠實揭露）
+
+- 專案密碼**不是**端對端加密；Mode B 下平台管理員技術上可存取儲存資料。需要 E2EE 請使用 Mode C。
+- 使用雲端 AI Provider 時，文件片段會傳送至第三方；可改用本地模型。
+- SHA-256 僅證明「自上傳後未被竄改」，**不證明**文件內容真實或具法律證據能力。
+- AI 分析可能有誤，**不構成法律意見**，所有結論需由專業人員覆核。
+- 系統不會、也不應將資料差異判定為偽造、詐欺或犯罪。
+
+---
+
+## 貢獻與開發流程
+
+1. 從 `main` 開分支：`feat/<scope>` 或 `fix/<scope>`。
+2. 每次修改後執行 `npm run typecheck && npm run lint && npm run test`。
+3. PR 描述需列出新增／修改檔案、未完成項目、已知問題。
+4. 更新 `CHANGELOG.md` 與本 README 的功能狀態表。
+5. CI（含安全測試）通過才可合併。
+
+**禁止事項**：將真實證據或個資上傳至此 repo；將 API Key 寫入前端；使用公開 Storage bucket 存放私人文件。
+
+---
+
+## 授權
+
+待定（建議：核心 AGPL-3.0 + 商業授權雙軌，或全專案 MIT；請於第一次公開前確認）。見 `LICENSE`。

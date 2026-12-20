@@ -1,0 +1,61 @@
+{
+  "app": {
+    "name": "EvidenceFlow",
+    "tagline": "Connect Evidence. Discover Relationships. Build the Truth.",
+    "description": "AI Investigation & Evidence Intelligence Platform"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "locale": {
+    "label": "Language",
+    "switchTo": "Switch language"
+  },
+  "home": {
+    "statusHeading": "Current development status",
+    "phase": "Phase 1 · M1 — Application foundation",
+    "phaseNote": "This page is what M1 delivers: Next.js App Router, Tailwind design tokens, Traditional Chinese / English i18n, light / dark / system theming, plus typecheck, lint and test pipelines.",
+    "worksNowHeading": "Working today",
+    "worksNow": {
+      "i18n": "Traditional Chinese and English switching, persisted in a cookie across reloads",
+      "theme": "Light / dark / system theme switching, persisted in localStorage",
+      "tokens": "Design tokens and an accessible focus ring",
+      "tooling": "TypeScript strict, ESLint module-boundary rules, Vitest, Playwright, GitHub Actions CI"
+    },
+    "notYetHeading": "Not implemented yet",
+    "notYet": {
+      "auth": "Sign-up and sign-in (M2)",
+      "workspace": "Workspace / Project / Case management (M3)",
+      "lock": "Project password protection (M4)",
+      "tabs": "Multi-tab workspace (M5)",
+      "evidence": "Evidence upload and PDF viewer (M6–M7)",
+      "ai": "AI analysis with citations (M9–M11)"
+    },
+    "docsHeading": "Design documents",
+    "docsNote": "The full specification lives in the repository's docs/ directory.",
+    "roadmapLink": "Roadmap",
+    "architectureLink": "Architecture",
+    "securityLink": "Security"
+  },
+  "legal": {
+    "aiDisclaimer": "AI analysis may be wrong. It is not legal advice and must be reviewed by a qualified professional before use.",
+    "lockDisclaimer": "A project password is an extra layer on top of your account. It stops someone from opening this project on a device where you are already signed in. It is not end-to-end encryption.",
+    "hashDisclaimer": "SHA-256 only proves a file has not changed since upload. It does not prove the document's contents are genuine or legally admissible.",
+    "differenceDisclaimer": "A discrepancy is not evidence of forgery or wrongdoing; the system only flags differences that need verification."
+  },
+  "common": {
+    "loading": "Loading…",
+    "notImplemented": "Not implemented",
+    "comingSoon": "Coming soon",
+    "learnMore": "Learn more"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "notFound": "Page not found",
+    "notFoundDescription": "The page you are looking for does not exist, or you do not have access to it.",
+    "backHome": "Back to home"
+  }
+}
