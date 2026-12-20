@@ -34,7 +34,7 @@ winget install --id Docker.DockerDesktop -e
 
 ---
 
-## 1. 本機執行（Mode B 開發）
+## 1. 本機執行（本機資料驅動）
 
 ```powershell
 git clone https://github.com/<your-account>/evidenceflow.git
@@ -48,23 +48,35 @@ cd evidenceflow; npm install
 Copy-Item .env.example .env.local
 ```
 
-M1 階段 `.env.local` 可以直接沿用 `.env.example` 的預設值（不需要任何金鑰）：
+`.env.local` 可以直接沿用 `.env.example` 的預設值（**不需要任何金鑰**）：
 
 ```powershell
 npm run dev
 ```
 
-開啟 http://localhost:3000
+開啟 http://localhost:3000/projects
 
-自 M2 起，還需要啟動本地資料庫：
+首次啟動時，`EF_DATA_DRIVER=local` 會：
+
+1. 在 `EF_LOCAL_DATA_DIR`（預設 `.evidenceflow/pgdata`）建立行程內的 PostgreSQL（PGlite）；
+2. 套用 `supabase/local/auth-shim.sql`，補上 Supabase 才有的 `auth.users`、`auth.uid()` 與三個角色；
+3. 依序套用 `supabase/migrations/` 的全部 migration，並記錄於 `public.ef_local_migrations`；
+4. 建立 `EF_LOCAL_USER_EMAIL` 指定的身分（經由**正式的** `auth.users` trigger 建立 profile 與 Personal Workspace）；
+5. 若資料庫為空且 `EF_LOCAL_SEED=true`，載入 `supabase/seed.sql` 的虛構範例案件。
+
+> ### ⚠️ 本機驅動沒有認證
+>
+> `EF_LOCAL_USER_EMAIL` 是**開發用的身分替身**，不是帳號：沒有註冊、沒有密碼驗證、沒有工作階段 Cookie。
+> **授權（RLS、專案成員、專案鎖）是真的，認證不是。**
+> 此設定**絕不可**用於任何需要辨識真實使用者的部署。`EF_DATA_DRIVER=supabase` 目前會直接丟出 `NOT_IMPLEMENTED`，刻意不退回替身，以免誤設定讓所有人共用同一身分。見 `KNOWN_ISSUES.md` K9。
+
+要重新開始（會刪除本機所有資料）：
 
 ```powershell
-npx supabase start
+Remove-Item -Recurse -Force .evidenceflow
 ```
 
-```powershell
-npx supabase db reset
-```
+不需要 Docker，也不需要 `npx supabase start`。要改用雲端資料庫，需先完成 M2b 並設定 `EF_DATA_DRIVER=supabase` 與 Supabase 金鑰。
 
 **測試指令**
 
@@ -83,6 +95,12 @@ npm run test:e2e
 ```
 
 E2E 會自行執行 `npm run build && npm run start` 後再測試 production 產物，原因見 `KNOWN_ISSUES.md` K5。
+
+```powershell
+npm run test:integration
+```
+
+以同一個本機驅動驗證 guards、service 與 repository：無權限的 id 回 `NOT_FOUND`、鎖定專案不洩漏統計與內容、`storage_path` 永不進入回傳資料、跨專案 case id 被拒。
 
 ```powershell
 npm run test:security
@@ -132,6 +150,11 @@ npx supabase db push
 
 | 變數 | 位置 | 說明 |
 |---|---|---|
+| `EF_DATA_DRIVER` | **僅伺服器** | `local`（PGlite）\| `supabase`（需 M2b） |
+| `EF_LOCAL_DATA_DIR` | **僅伺服器** | 本機資料目錄，預設 `.evidenceflow/pgdata`；`memory://` 開頭則全在記憶體 |
+| `EF_LOCAL_USER_EMAIL` | **僅伺服器** | 本機身分替身，**不是帳號**（K9） |
+| `EF_LOCAL_USER_NAME` | **僅伺服器** | 本機身分的顯示名稱 |
+| `EF_LOCAL_SEED` | **僅伺服器** | 空資料庫首次啟動時是否載入虛構範例案件 |
 | `NEXT_PUBLIC_APP_MODE` | 前端 | `cloud` \| `demo` \| `selfhost` |
 | `NEXT_PUBLIC_SITE_URL` | 前端 | 例 `https://app.evidenceflow.io` |
 | `NEXT_PUBLIC_SUPABASE_URL` | 前端 | Supabase Project URL |

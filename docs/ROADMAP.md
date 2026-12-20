@@ -45,18 +45,21 @@
 - `profiles` trigger、註冊時自動建立 Personal Workspace
 - `seed.sql`（虛構範例案件，可重複執行）
 - PGlite 測試環境：套用真實 migration 後以 `authenticated` 角色直接查資料庫
-- **DoD 達成**：`npm run test:security` 51 項通過，涵蓋租戶隔離、專案鎖定、檢索外洩、seed 正確性
+- **DoD 達成**：`npm run test:security` 通過，涵蓋租戶隔離、專案鎖定、檢索外洩、seed 正確性
+- M3 追加 `0014`：修正 `insert ... returning` 被 SELECT policy 拒絕（PostgREST 一律加 RETURNING，雲端同樣受影響）
 
 **M2b — 認證流程 ⬜ 需要 Supabase 專案**
 - Supabase Auth：註冊／登入／登出／Email 驗證／忘記密碼
-- `src/server/guards`：`requireUser` → `requireProjectMember` → `requireUnlocked` → `requireQuota`
 - Server/Browser Supabase client 與 middleware session 更新
+- 以 Supabase 驅動替換 `src/server/auth/identity.ts` 的本機替身（guards 本身已在 M3 完成，不需重寫）
 - **DoD**：以真實專案跑過一次完整註冊→登入→建立專案流程；RLS 測試改以 anon client 對真實 Supabase 再跑一次
 
-### M3 — Workspace / Project / Case（約 1.5 週）
-- Workspace 切換、Project CRUD／封存／刪除（二次確認）、Case CRUD
-- Global Dashboard 與 Project Dashboard（**真實統計**）
-- **DoD**：可建立 3 個獨立專案與多個案件；統計數字與 DB 一致
+### M3 — Workspace / Project / Case ✅ 已完成（繞過認證）
+- 本機資料驅動（PGlite）：套用真實 migration、真實 RLS，**不需要 Docker 或雲端帳號**
+- `src/server/guards`：`requireUser` → `requireProjectMember` → `requireUnlocked` → `requireProjectWriter`
+- Project 建立與清單、Case 建立與詳情、Evidence 清單、**真實統計**
+- **DoD 達成**：15 項 integration + 13 項 e2e 通過；統計數字直接來自 SQL；鎖定專案不顯示統計
+- **未完成**：Workspace 切換 UI、Project 封存／刪除、Global Dashboard（待 M5 的工作區外殼一併處理）；認證仍為本機替身（K9）
 
 ### M4 — Project Password Lock（約 1 週）
 - Argon2id 設定／修改／移除、unlock API、unlock cookie、閒置自動鎖、手動鎖、rate limit、audit log

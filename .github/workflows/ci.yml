@@ -33,7 +33,7 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Unit and RLS tests
+      - name: Unit, integration and RLS tests
         run: npm run test
 
       - name: Secret exposure check

@@ -50,7 +50,12 @@ export default tseslint.config(
   // Environment variables are read and validated in one place only.
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/shared/env.ts', 'src/shared/i18n/actions.ts'],
+    ignores: [
+      'src/shared/env.ts',
+      // Server-only counterpart: validated in one place, never client-imported.
+      'src/server/env.ts',
+      'src/shared/i18n/actions.ts',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',

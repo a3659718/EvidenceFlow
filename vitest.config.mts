@@ -6,23 +6,46 @@ import { defineConfig } from 'vitest/config';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const alias = {
+  '@': path.resolve(dirname, 'src'),
+  // See tests/stubs/server-only.ts.
+  'server-only': path.resolve(dirname, 'tests/stubs/server-only.ts'),
+};
+
+/**
+ * Two projects, because the suites need different runtimes: component tests
+ * want jsdom, and the server suites boot a real PostgreSQL (PGlite) that needs
+ * Node's filesystem and WebAssembly.
+ */
 export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: { '@': path.resolve(dirname, 'src') },
-  },
   test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['./tests/setup.ts'],
-    include: [
-      'tests/unit/**/*.test.{ts,tsx}',
-      'tests/integration/**/*.test.{ts,tsx}',
-      'tests/security/**/*.test.ts',
+    projects: [
+      {
+        plugins: [react()],
+        resolve: { alias },
+        test: {
+          name: 'unit',
+          environment: 'jsdom',
+          globals: true,
+          setupFiles: ['./tests/setup.ts'],
+          include: ['tests/unit/**/*.test.{ts,tsx}'],
+        },
+      },
+      {
+        resolve: { alias },
+        test: {
+          name: 'server',
+          environment: 'node',
+          globals: true,
+          include: [
+            'tests/integration/**/*.test.ts',
+            'tests/security/**/*.test.ts',
+          ],
+          testTimeout: 120_000,
+          hookTimeout: 180_000,
+        },
+      },
     ],
-    // The RLS suite boots a real PostgreSQL in-process.
-    testTimeout: 60_000,
-    hookTimeout: 120_000,
     coverage: {
       reporter: ['text', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],

@@ -16,29 +16,32 @@
   },
   "home": {
     "statusHeading": "Current development status",
-    "phase": "Phase 1 · M1 — Application foundation",
-    "phaseNote": "This page is what M1 delivers: Next.js App Router, Tailwind design tokens, Traditional Chinese / English i18n, light / dark / system theming, plus typecheck, lint and test pipelines.",
+    "phase": "Phase 1 · M3 — Projects, cases and evidence",
+    "phaseNote": "The data and authorization layers are done: a real PostgreSQL schema, RLS policies on every table, and the project lock enforced inside the database. Locally it runs an in-process PostgreSQL (PGlite) against the real migrations, so the whole flow works without a cloud account.",
     "worksNowHeading": "Working today",
     "worksNow": {
-      "i18n": "Traditional Chinese and English switching, persisted in a cookie across reloads",
-      "theme": "Light / dark / system theme switching, persisted in localStorage",
+      "i18n": "Traditional Chinese and English, remembered in a cookie across reloads",
+      "theme": "Light / dark / system themes, remembered in localStorage",
       "tokens": "Design tokens and an accessible focus ring",
-      "tooling": "TypeScript strict, ESLint module-boundary rules, Vitest, Playwright, GitHub Actions CI"
+      "tooling": "TypeScript strict, ESLint module boundaries, Vitest, Playwright, GitHub Actions CI",
+      "db": "40 tables across 14 migrations, run locally on PGlite against the real schema",
+      "rls": "RLS on every table; tenant isolation and the project lock enforced by the database and covered by tests",
+      "projects": "Create projects and cases and browse evidence, with every figure read from a real query"
     },
     "notYetHeading": "Not implemented yet",
     "notYet": {
-      "auth": "Sign-up and sign-in (M2)",
-      "workspace": "Workspace / Project / Case management (M3)",
-      "lock": "Project password protection (M4)",
+      "auth": "Signup and login (M2b — needs a Supabase project)",
+      "lock": "Setting and entering a project password (M4)",
       "tabs": "Multi-tab workspace (M5)",
-      "evidence": "Evidence upload and PDF viewer (M6–M7)",
-      "ai": "AI analysis with citations (M9–M11)"
+      "evidence": "Evidence upload and the PDF viewer (M6–M7)",
+      "ai": "AI analysis and citation validation (M9–M11)"
     },
     "docsHeading": "Design documents",
     "docsNote": "The full specification lives in the repository's docs/ directory.",
     "roadmapLink": "Roadmap",
     "architectureLink": "Architecture",
-    "securityLink": "Security"
+    "securityLink": "Security",
+    "openApp": "Open projects"
   },
   "legal": {
     "aiDisclaimer": "AI analysis may be wrong. It is not legal advice and must be reviewed by a qualified professional before use.",
@@ -50,12 +53,124 @@
     "loading": "Loading…",
     "notImplemented": "Not implemented",
     "comingSoon": "Coming soon",
-    "learnMore": "Learn more"
+    "learnMore": "Learn more",
+    "dateUnknown": "Date unknown",
+    "cancel": "Cancel",
+    "none": "—",
+    "optional": "Optional"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "notFound": "Page not found",
     "notFoundDescription": "The page you are looking for does not exist, or you do not have access to it.",
     "backHome": "Back to home"
+  },
+  "nav": {
+    "home": "Home",
+    "projects": "Projects",
+    "skipToContent": "Skip to main content"
+  },
+  "dev": {
+    "localIdentityTitle": "Local development identity",
+    "localIdentityBody": "This instance runs as a single configured local identity. There is no signup, no login and no password check. Authorization (RLS) is real; authentication is not. M2b must land before any cloud deployment.",
+    "localIdentityAs": "Signed in as"
+  },
+  "projects": {
+    "title": "Projects",
+    "subtitle": "A project is the access boundary: members, the password lock and the AI retrieval scope all stop at its edge.",
+    "empty": "No projects yet.",
+    "newHeading": "Create a project",
+    "nameLabel": "Project name",
+    "namePlaceholder": "e.g. Donghai Trading loan dispute",
+    "descriptionLabel": "Description",
+    "categoryLabel": "Category",
+    "categoryPlaceholder": "e.g. civil, due diligence, internal audit",
+    "workspaceLabel": "Workspace",
+    "submit": "Create project",
+    "caseCount": "Cases",
+    "evidenceCount": "Evidence",
+    "locked": "Locked",
+    "lockedCounts": "Locked — counts withheld",
+    "lockedHeading": "This project is locked",
+    "lockedBody": "Its contents need the project password. The lock is enforced by the database, not just hidden by the interface.",
+    "roleLabel": "Role",
+    "updatedLabel": "Last updated",
+    "openProject": "Open project"
+  },
+  "projectStatus": {
+    "active": "Active",
+    "archived": "Archived",
+    "closed": "Closed"
+  },
+  "roles": {
+    "owner": "Owner",
+    "editor": "Editor",
+    "contributor": "Contributor",
+    "viewer": "Viewer"
+  },
+  "cases": {
+    "title": "Cases",
+    "empty": "This project has no cases yet.",
+    "newHeading": "Add a case",
+    "nameLabel": "Case name",
+    "numberLabel": "Case number",
+    "numberHint": "Any format — not tied to a particular court or country.",
+    "typeLabel": "Case type",
+    "typePlaceholder": "e.g. civil litigation, arbitration, internal investigation",
+    "jurisdictionLabel": "Jurisdiction / region",
+    "jurisdictionPlaceholder": "e.g. Taiwan, Singapore, EU",
+    "priorityLabel": "Priority",
+    "descriptionLabel": "Description",
+    "submit": "Add case",
+    "backToProject": "Back to project",
+    "linkedEvidence": "Evidence linked to this case",
+    "noLinkedEvidence": "No evidence is linked to this case yet."
+  },
+  "caseStatus": {
+    "open": "Open",
+    "in_progress": "In progress",
+    "pending": "Pending",
+    "closed": "Closed",
+    "archived": "Archived"
+  },
+  "priority": {
+    "low": "Low",
+    "normal": "Normal",
+    "high": "High",
+    "urgent": "Urgent"
+  },
+  "evidence": {
+    "title": "Evidence",
+    "empty": "This project has no evidence yet.",
+    "numberColumn": "No.",
+    "titleColumn": "Title",
+    "dateColumn": "Document date",
+    "verificationColumn": "Verification",
+    "processingColumn": "Processing",
+    "casesColumn": "Cases",
+    "noFile": "No file yet",
+    "noFileHint": "This record holds metadata only; file upload lands in M6."
+  },
+  "verification": {
+    "verified": "Verified",
+    "unverified": "Unverified",
+    "disputed": "Disputed",
+    "superseded": "Superseded"
+  },
+  "processing": {
+    "pending": "Pending",
+    "uploading": "Uploading",
+    "uploaded": "Uploaded",
+    "processing": "Processing",
+    "ocr_processing": "OCR",
+    "ai_analysis": "AI analysis",
+    "review_required": "Review required",
+    "completed": "Completed",
+    "failed": "Failed"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "tooLong": "This value is too long.",
+    "failed": "Please check the values you entered."
   }
 }

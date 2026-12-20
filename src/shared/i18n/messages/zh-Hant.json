@@ -16,29 +16,32 @@
   },
   "home": {
     "statusHeading": "目前開發狀態",
-    "phase": "Phase 1 · M1 — 應用程式骨架",
-    "phaseNote": "本頁是 M1 的實作成果：Next.js App Router、Tailwind 設計 tokens、繁中／英文 i18n、亮色／深色／跟隨系統主題，以及型別檢查、Lint 與測試流程。",
+    "phase": "Phase 1 · M3 — 專案／案件／證據管理",
+    "phaseNote": "資料層與權限層已完成：真實的 PostgreSQL schema、每張表的 RLS 政策、以及在資料庫層強制的專案鎖。本機以行程內 PostgreSQL（PGlite）執行真正的 migration，因此不需要雲端帳號也能操作完整流程。",
     "worksNowHeading": "現在已可運作",
     "worksNow": {
       "i18n": "繁體中文與英文切換，選擇會保存於 cookie 並在重新整理後維持",
       "theme": "淺色／深色／跟隨系統主題切換，選擇會保存於 localStorage",
       "tokens": "設計 tokens 與無障礙 focus ring",
-      "tooling": "TypeScript strict、ESLint 模組邊界規則、Vitest、Playwright、GitHub Actions CI"
+      "tooling": "TypeScript strict、ESLint 模組邊界規則、Vitest、Playwright、GitHub Actions CI",
+      "db": "40 張表、14 個 migration，本機以 PGlite 執行真實 schema",
+      "rls": "每張表皆啟用 RLS；租戶隔離與專案鎖由資料庫強制，並有測試驗證",
+      "projects": "建立專案與案件、瀏覽證據清單，資料與統計皆來自實際查詢"
     },
     "notYetHeading": "尚未實作",
     "notYet": {
-      "auth": "帳號註冊與登入（M2）",
-      "workspace": "Workspace／Project／Case 管理（M3）",
-      "lock": "專案密碼保護（M4）",
+      "auth": "帳號註冊與登入（M2b，需要 Supabase 專案）",
+      "lock": "專案密碼設定與解鎖流程（M4）",
       "tabs": "多分頁工作區（M5）",
-      "evidence": "證據上傳與 PDF 檢視（M6–M7）",
-      "ai": "AI 分析與引用（M9–M11）"
+      "evidence": "證據檔案上傳與 PDF 檢視（M6–M7）",
+      "ai": "AI 分析與引用驗證（M9–M11）"
     },
     "docsHeading": "設計文件",
     "docsNote": "完整規格位於倉庫的 docs/ 目錄。",
     "roadmapLink": "開發路線圖",
     "architectureLink": "系統架構",
-    "securityLink": "安全設計"
+    "securityLink": "安全設計",
+    "openApp": "開啟專案列表"
   },
   "legal": {
     "aiDisclaimer": "AI 分析結果可能有誤，不構成法律意見，使用前須由專業人員審查。",
@@ -50,12 +53,124 @@
     "loading": "載入中…",
     "notImplemented": "尚未實作",
     "comingSoon": "即將推出",
-    "learnMore": "了解更多"
+    "learnMore": "了解更多",
+    "dateUnknown": "日期不詳",
+    "cancel": "取消",
+    "none": "—",
+    "optional": "選填"
   },
   "errors": {
     "generic": "發生錯誤，請稍後再試。",
     "notFound": "找不到頁面",
     "notFoundDescription": "您要找的頁面不存在，或您沒有存取權限。",
     "backHome": "回到首頁"
+  },
+  "nav": {
+    "home": "首頁",
+    "projects": "專案",
+    "skipToContent": "跳至主要內容"
+  },
+  "dev": {
+    "localIdentityTitle": "本機開發身分",
+    "localIdentityBody": "目前以設定檔指定的單一本機身分執行，沒有註冊、登入或密碼驗證。授權（RLS）是真的，認證不是。部署到雲端前必須先完成 M2b。",
+    "localIdentityAs": "目前身分"
+  },
+  "projects": {
+    "title": "專案",
+    "subtitle": "專案是權限邊界：成員、密碼鎖與 AI 檢索範圍都以專案為單位。",
+    "empty": "尚無專案。",
+    "newHeading": "建立專案",
+    "nameLabel": "專案名稱",
+    "namePlaceholder": "例如：東海貿易借款糾紛",
+    "descriptionLabel": "說明",
+    "categoryLabel": "分類",
+    "categoryPlaceholder": "例如：民事、盡職調查、內部稽核",
+    "workspaceLabel": "工作區",
+    "submit": "建立專案",
+    "caseCount": "案件",
+    "evidenceCount": "證據",
+    "locked": "已鎖定",
+    "lockedCounts": "已鎖定，不顯示統計",
+    "lockedHeading": "此專案已上鎖",
+    "lockedBody": "內容需要輸入專案密碼才能讀取。鎖定狀態由資料庫強制執行，不只是介面隱藏。",
+    "roleLabel": "角色",
+    "updatedLabel": "最後更新",
+    "openProject": "開啟專案"
+  },
+  "projectStatus": {
+    "active": "進行中",
+    "archived": "已封存",
+    "closed": "已結案"
+  },
+  "roles": {
+    "owner": "擁有者",
+    "editor": "編輯者",
+    "contributor": "協作者",
+    "viewer": "檢視者"
+  },
+  "cases": {
+    "title": "案件",
+    "empty": "此專案尚無案件。",
+    "newHeading": "新增案件",
+    "nameLabel": "案件名稱",
+    "numberLabel": "案號",
+    "numberHint": "任何格式皆可，不限特定法院或國家。",
+    "typeLabel": "案件類型",
+    "typePlaceholder": "例如：民事訴訟、仲裁、內部調查",
+    "jurisdictionLabel": "管轄／地區",
+    "jurisdictionPlaceholder": "例如：台灣、Singapore、EU",
+    "priorityLabel": "優先度",
+    "descriptionLabel": "說明",
+    "submit": "新增案件",
+    "backToProject": "返回專案",
+    "linkedEvidence": "此案件關聯的證據",
+    "noLinkedEvidence": "尚未有證據關聯到此案件。"
+  },
+  "caseStatus": {
+    "open": "待處理",
+    "in_progress": "進行中",
+    "pending": "等待中",
+    "closed": "已結案",
+    "archived": "已封存"
+  },
+  "priority": {
+    "low": "低",
+    "normal": "一般",
+    "high": "高",
+    "urgent": "緊急"
+  },
+  "evidence": {
+    "title": "證據",
+    "empty": "此專案尚無證據。",
+    "numberColumn": "編號",
+    "titleColumn": "標題",
+    "dateColumn": "文件日期",
+    "verificationColumn": "查核狀態",
+    "processingColumn": "處理狀態",
+    "casesColumn": "關聯案件",
+    "noFile": "尚未有檔案",
+    "noFileHint": "此筆證據只有詮釋資料；檔案上傳在 M6 實作。"
+  },
+  "verification": {
+    "verified": "已核實",
+    "unverified": "未核實",
+    "disputed": "有爭議",
+    "superseded": "已被取代"
+  },
+  "processing": {
+    "pending": "待處理",
+    "uploading": "上傳中",
+    "uploaded": "已上傳",
+    "processing": "處理中",
+    "ocr_processing": "OCR 中",
+    "ai_analysis": "AI 分析中",
+    "review_required": "需人工審查",
+    "completed": "已完成",
+    "failed": "失敗"
+  },
+  "validation": {
+    "required": "此欄位為必填。",
+    "tooLong": "內容過長。",
+    "failed": "請檢查輸入內容。"
   }
 }

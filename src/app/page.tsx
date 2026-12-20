@@ -1,13 +1,14 @@
-import { CircleDashed, CircleCheck, ExternalLink } from 'lucide-react';
+import { ArrowRight, CircleDashed, CircleCheck, ExternalLink } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 
 import { LocaleSwitcher } from '@/shared/ui/locale-switcher';
 import { ThemeToggle } from '@/shared/ui/theme-toggle';
 
 const REPO_DOCS = 'https://github.com/evidenceflow/evidenceflow/blob/main/docs';
 
-const WORKS_NOW = ['i18n', 'theme', 'tokens', 'tooling'] as const;
-const NOT_YET = ['auth', 'workspace', 'lock', 'tabs', 'evidence', 'ai'] as const;
+const WORKS_NOW = ['db', 'rls', 'projects', 'i18n', 'theme', 'tokens', 'tooling'] as const;
+const NOT_YET = ['auth', 'lock', 'tabs', 'evidence', 'ai'] as const;
 
 const DOC_LINKS = [
   { key: 'roadmapLink', href: `${REPO_DOCS}/ROADMAP.md` },
@@ -46,6 +47,14 @@ export default async function HomePage() {
           {tApp('description')}
         </h1>
         <p className="mt-2 font-mono text-sm text-text-muted">{tApp('tagline')}</p>
+
+        <Link
+          href="/projects"
+          className="mt-6 inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:opacity-90"
+        >
+          {t('openApp')}
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
 
         <section className="mt-10 rounded-[var(--radius-lg)] border border-border bg-surface p-6">
           <h2 className="text-sm font-semibold">{t('statusHeading')}</h2>

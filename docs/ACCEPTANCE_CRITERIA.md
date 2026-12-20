@@ -1,6 +1,6 @@
 # EvidenceFlow — Acceptance Criteria
 
-版本：0.2（M2a）／最後更新：2026-12-21
+版本：0.3（M3）／最後更新：2026-12-21
 
 每項驗收條件均以 **可執行測試** 或 **可重現的操作步驟** 定義。「看起來有畫面」不算通過。
 
@@ -11,10 +11,10 @@
 | # | 流程 | 驗收方式 | 測試檔 | Milestone |
 |---|---|---|---|---|
 | 1 | 使用者註冊及登入 | 新 Email 註冊 → 收驗證信 → 驗證 → 登入成功；未驗證帳號無法上傳 | `e2e/auth.spec.ts` | M2 |
-| 2 | 建立 Workspace | 註冊後自動有 Personal Workspace；可再建立並切換 | `e2e/workspace.spec.ts` | M3 |
-| 3 | 建立至少三個獨立 Project | 建立 3 個專案，彼此資料互不可見 | `e2e/project.spec.ts` | M3 |
+| 2 | 建立 Workspace | 註冊後自動有 Personal Workspace；可再建立並切換 | `integration/server-stack.test.ts`（自動建立 ✅）／切換 UI 待 M5 | M3 / M5 |
+| 3 | 建立至少三個獨立 Project | 建立 3 個專案，彼此資料互不可見 | `e2e/projects.spec.ts` + `security/project-create.test.ts` ✅ | M3 |
 | 4 | 為不同 Project 設定不同密碼 | 3 個專案設 3 組不同密碼；A 的密碼無法解鎖 B | `security/project-lock.test.ts` | M4 |
-| 5 | 建立多個 Case | 單一專案內建立 ≥ 3 個案件，含自訂案件類型 | `e2e/case.spec.ts` | M3 |
+| 5 | 建立多個 Case | 單一專案內建立 ≥ 3 個案件，含自訂案件類型 | `e2e/projects.spec.ts` ✅（自訂類型與管轄皆為自由輸入） | M3 |
 | 6 | 批次上傳多份 PDF | 一次拖入 20 份 PDF，全部完成；重複檔被標記且不重複儲存 | `e2e/upload.spec.ts` | M6 |
 | 7 | 自動建立 Evidence ID | 連續上傳編號不重複、不跳號；併發上傳 10 檔仍唯一 | `integration/numbering.spec.ts` | M6 |
 | 8 | 瀏覽 PDF | 開啟 ≥ 100 頁 PDF，翻頁／縮放／縮圖正常，首頁渲染 < 2s | `e2e/viewer.spec.ts` | M7 |
@@ -25,7 +25,7 @@
 | 13 | 重新登入後恢復工作狀態 | 登出再登入，分頁清單與作用分頁還原 | `e2e/tabs-restore.spec.ts` | M5 |
 | 14 | 建立人物、公司及事件 | 手動建立 + 由選取文字建立，皆帶引用 | `e2e/entities.spec.ts` | M13/M14 |
 | 15 | 顯示基礎知識圖譜 | ≥ 10 節點、≥ 10 關係可視化；點擊節點顯示詳情與證據 | `e2e/graph.spec.ts` | M14 |
-| 16 | 建立事件時間軸 | ≥ 10 事件依時間排序；僅知年份的事件不顯示為 1/1 | `e2e/timeline.spec.ts` | M13 |
+| 16 | 建立事件時間軸 | ≥ 10 事件依時間排序；僅知年份的事件不顯示為 1/1 | `e2e/timeline.spec.ts`（日期精確度的顯示規則已於 M3 實作並測試：`e2e/projects.spec.ts`） | M13 |
 | 17 | 匯出證據清冊 | CSV 欄位完整且與 DB 一致；PDF 可開啟 | `integration/export-evidence.spec.ts` | M6 |
 | 18 | 匯出分析報告 | 報告含標題／日期／範圍／摘要／引用／待確認／限制／審查狀態 | `integration/export-report.spec.ts` | M15 |
 | 19 | 手動鎖定專案 | 點擊鎖定後，該專案所有 API 回 423；前端快取已清除 | `security/project-lock.test.ts` | M4 |
@@ -52,7 +52,7 @@
 | S11 | Demo bundle 不含任何 secret 或真實 endpoint | CI `scripts/check-demo-bundle.mjs` |
 | S12 | repo 中無任何真實證據檔案或金鑰 | CI `gitleaks` + pre-commit hook |
 
-**目前狀態（M2a）**
+**目前狀態（M3）**
 
 | 條件 | 狀態 | 說明 |
 |---|---|---|
@@ -61,6 +61,18 @@
 | S6 | ✅ 已通過（資料庫層） | 兩個檢索函式皆驗證；AI context 組裝待 M9 |
 | S11、S12 | ✅ 部分 | `npm run check:secrets` 已在 CI 與 pre-commit 執行；demo bundle 檢查待 M16 |
 | S5、S7、S8、S9、S10 | ⬜ 未開始 | 分別需要 Storage（M6）、API rate limit（M4）、AI 層（M9–M10）、上傳驗證（M6）、log 中介層（M2b） |
+
+**M3 追加的驗證**
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| `insert ... returning` 不被 RLS 拒絕 | ✅ | `security/project-create.test.ts`；migration `0014`。此問題在雲端同樣會發生（PostgREST 一律加 RETURNING） |
+| 無權限的 id 回報 `NOT_FOUND` 而非 `FORBIDDEN` | ✅ | `integration/server-stack.test.ts`、`e2e/projects.spec.ts` |
+| 格式錯誤的 id 不會造成資料庫錯誤 | ✅ | `e2e/projects.spec.ts`（回 404） |
+| `storage_path` 永不進入回傳資料 | ✅ | `integration/server-stack.test.ts` |
+| 鎖定專案不以 0 取代統計數字 | ✅ | `integration/server-stack.test.ts` |
+| 只知年份的日期不補成完整日期 | ✅ | `integration/server-stack.test.ts`、`e2e/projects.spec.ts` |
+| 認證 | ⬜ | 本機替身，非登入（K9）。M2b 需要 Supabase 專案 |
 
 > 測試本身的有效性已驗證：把 `evidence_select` policy 改成 `using (true)` 後，S1 的測試確實失敗。
 

@@ -18,6 +18,16 @@
 | 8 | AI 抽象 | `AIProvider` interface + adapter | 不與任何 Provider 綁死；Mode C 可換 Ollama |
 | 9 | 狀態管理 | Zustand（UI/tabs）+ TanStack Query（server state） | 職責分離，避免把伺服器資料塞進全域 store |
 | 10 | 圖譜 | Cytoscape.js | 支援大圖、佈局演算法、最短路徑；React Flow 偏向編輯器 |
+| 11 | 資料驅動 | **可抽換的 data driver**：`local`（PGlite，行程內 PostgreSQL）／`supabase` | 同一套 migration 與 RLS 在本機就能執行，開發與測試不需要 Docker 或雲端帳號；Mode C 自架也用得上 |
+| 12 | 認證與授權分離 | 身分來源（`src/server/auth/identity.ts`）與授權（guards + RLS）各自獨立 | 認證在等 Supabase 專案時，授權已可完整實作並驗證；M2b 只需替換身分來源，guards 與政策不動 |
+
+### ADR 11 補充：本機驅動的界線
+
+PGlite 在 Node 行程內執行真正的 PostgreSQL，因此本機跑的是**同一份** `supabase/migrations/`、同一組 RLS policy、同一個 `app.is_project_unlocked()`。應用程式查詢與安全測試都經由 `withUser()` 設定 JWT claims 並 `set local role authenticated`，走同一條路徑。
+
+它**不**涵蓋：Supabase Auth、Storage policies、signed URL、連線池與多人並行（PGlite 只有一條連線，以序列化佇列避免交易交錯）。這些在 M2b 與 M6 以真實專案驗證。
+
+> **本機驅動沒有認證。** `EF_LOCAL_USER_EMAIL` 是開發用的身分替身，不是帳號；`EF_DATA_DRIVER=supabase` 目前會直接丟出 `NOT_IMPLEMENTED`，刻意不退回替身，以免誤設定導致所有使用者共用同一身分。見 docs/KNOWN_ISSUES.md K9。
 
 ---
 
@@ -103,8 +113,15 @@ src/
 │   ├── search/
 │   └── usage/             # plan limits, metering
 ├── server/
-│   ├── db/                # typed client, repositories, migrations ref
-│   ├── guards/            # requireUser / requireProject / requireUnlocked
+│   ├── env.ts             # server-only env (zod); never client-imported
+│   ├── errors.ts          # AppError + 錯誤碼 ↔ HTTP status
+│   ├── db/
+│   │   ├── index.ts       # withUser() / withService()
+│   │   ├── local-database.ts   # PGlite bootstrap: migrations + seed
+│   │   └── repositories/  # 每個查詢都經由 withUser，RLS 仍然生效
+│   ├── auth/identity.ts   # 身分來源（M3：本機替身；M2b：Supabase）
+│   ├── services/          # guard + repository 的組合層，頁面只呼叫這層
+│   ├── guards/            # requireUser / requireProjectMember / requireUnlocked
 │   ├── audit/
 │   └── ratelimit/
 ├── shared/

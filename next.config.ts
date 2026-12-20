@@ -24,6 +24,12 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  /**
+   * PGlite ships a WebAssembly build of PostgreSQL. Bundling it breaks the
+   * asset paths it loads at runtime, so the local data driver keeps it external
+   * (docs/ARCHITECTURE.md §3).
+   */
+  serverExternalPackages: ['@electric-sql/pglite', '@electric-sql/pglite-pgvector'],
   poweredByHeader: false,
   typedRoutes: true,
   async headers() {

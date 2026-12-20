@@ -8,13 +8,17 @@ EvidenceFlow — AI Investigation & Evidence Intelligence Platform
 
 ---
 
-## ⚠️ 目前狀態：Phase 1 · M1 完成、M2a 完成
+## ⚠️ 目前狀態：Phase 1 · M1、M2a、M3 完成
 
-**應用程式骨架 ＋ 完整資料庫與權限層 ＋ 完整設計文件。**
+**應用程式骨架 ＋ 完整資料庫與權限層 ＋ 專案／案件／證據管理 ＋ 完整設計文件。**
 
-- `npm run dev` 可看到首頁、切換語言與主題。
-- `npm run test:security` 會在 Node 行程內啟動真實 PostgreSQL、套用全部 migration，並以 `authenticated` 角色直接驗證 RLS 政策（51 項）。
-- **尚無**使用者介面可用的帳號、專案或證據功能 —— 認證流程（M2b）需要 Supabase 專案才能實作。
+- `npm run dev` 之後開啟 `/projects` 即可建立專案與案件、瀏覽範例證據。資料存放於行程內的真實 PostgreSQL（PGlite），**不需要 Docker、Supabase 帳號或任何 API Key**。
+- 畫面上的每一個數字都來自實際查詢；尚未實作的功能以虛線面板標示里程碑，不以假按鈕冒充。
+- `npm run test:security` 會套用全部 migration，並以 `authenticated` 角色直接驗證 RLS 政策。
+
+> **認證尚未實作。** 本機驅動以設定檔指定的單一身分回應所有請求：沒有註冊、沒有密碼驗證、沒有工作階段。
+> **授權（RLS、專案成員、專案鎖）是真的，認證不是。** 每一頁頂端都有警示列說明。
+> 此設定絕不可用於需要辨識真實使用者的部署；詳見 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) K9。
 
 Phase 0 的設計文件：
 
@@ -45,8 +49,12 @@ Phase 0 的設計文件：
 | i18n（繁中／英文）、Light/Dark/System 主題 | ✅ | M1 |
 | ESLint 模組邊界規則、Vitest、Playwright、CI、金鑰外洩檢查 | ✅ | M1 |
 | 資料庫 Migration（40 張表）、RLS policies、Seed | ✅ | M2a |
-| RLS 安全測試（PGlite，51 項） | ✅ | M2a |
+| RLS 安全測試（PGlite） | ✅ | M2a |
+| 本機資料驅動（PGlite，真實 migration 與 RLS） | ✅ | M3 |
+| Server guards（成員、鎖定、寫入權限） | ✅ | M3 |
+| Project／Case 建立與瀏覽、Evidence 清單、真實統計 | ✅ | M3 |
 | 註冊／登入／Email 驗證 | ⬜ | M2b（需 Supabase 專案） |
+| Workspace 切換、專案封存與刪除 | ⬜ | M5 |
 | Workspace / Project / Case 管理 | ⬜ | M3 |
 | Dashboard（真實統計） | ⬜ | M3 |
 | 專案密碼保護與解鎖工作階段 | ⬜ | M4 |
@@ -136,7 +144,15 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-開啟 http://localhost:3000 。M1 階段不需要 Supabase 或任何 API Key 即可執行。
+開啟 http://localhost:3000 ，再點「開啟專案列表」或直接前往 http://localhost:3000/projects 。
+
+首次啟動會在 `.evidenceflow/pgdata` 建立本機資料庫、套用 `supabase/migrations/` 的全部 migration，並載入 `supabase/seed.sql` 的虛構範例案件。**不需要 Supabase、Docker 或任何 API Key。**
+
+要重新開始，刪除該目錄即可：
+
+```powershell
+Remove-Item -Recurse -Force .evidenceflow
+```
 
 ### 檢查與測試
 
@@ -151,6 +167,12 @@ npm run test:security
 ```
 
 （在 Node 行程內啟動 PostgreSQL、套用 `supabase/migrations/`，驗證 RLS 政策。不需要 Docker 或 Supabase 帳號。）
+
+```powershell
+npm run test:integration
+```
+
+（以同樣的方式驗證 guards、service 與 repository：鎖定專案不洩漏統計與內容、`storage_path` 永不進入回傳資料、跨專案 id 被拒。）
 
 ```powershell
 npx playwright install chromium; npm run test:e2e

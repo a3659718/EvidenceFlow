@@ -19,7 +19,7 @@ import { vector } from '@electric-sql/pglite-pgvector';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const MIGRATIONS_DIR = path.join(REPO_ROOT, 'supabase', 'migrations');
-const AUTH_SHIM = path.join(REPO_ROOT, 'tests', 'db', 'auth-shim.sql');
+const AUTH_SHIM = path.join(REPO_ROOT, 'supabase', 'local', 'auth-shim.sql');
 
 export interface TestUser {
   id: string;

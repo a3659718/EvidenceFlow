@@ -4,6 +4,42 @@
 
 ## [Unreleased]
 
+### Added — Phase 1 · M3: Projects, Cases & Evidence (2026-12-21)
+
+**本機資料驅動層（取代等待 Supabase）**
+
+- `src/server/db/local-database.ts`：以 PGlite（行程內 PostgreSQL）啟動本機資料庫，套用**真正的** migration 與 `supabase/local/auth-shim.sql`，並以 `public.ef_local_migrations` 記錄已套用項目。`memory://` 前綴可讓測試完全在記憶體中執行。
+- `src/server/db/index.ts`：`withUser()` 在交易中設定 JWT claims 並 `set local role authenticated`，因此**應用程式查詢與安全測試走同一條 RLS 路徑**；`withService()` 才繞過 RLS，僅供密碼驗證與啟動程序使用。時間戳在 SQL 內轉為 ISO-8601，避免伺服器時區把文件日期挪動一天。
+- `src/server/auth/identity.ts`：本機單一身分替身。**這不是登入**（見 K9）；`EF_DATA_DRIVER=supabase` 會直接丟出 `NOT_IMPLEMENTED`，不會退回替身。
+- `src/server/guards/`：`requireUser` → `requireProjectMember` → `requireUnlocked` → `requireProjectWriter`。無權限的專案一律回報 `NOT_FOUND` 而非 `FORBIDDEN`，避免以 id 探測存在性；路由參數先驗證 UUID 格式，malformed id 不會進到資料庫。
+- `src/server/services/`：guard 與 repository 的組合層，頁面與 server action 只呼叫這一層。
+
+**功能**
+
+- `/projects`：工作區專案清單、角色、鎖定狀態、**來自實際查詢的案件與證據統計**；建立專案表單（zod 驗證 + Next.js server action 的 Origin 檢查）。
+- `/projects/[projectId]`：專案總覽、案件清單、證據表格、處理狀態統計；新增案件表單。案件類型與管轄皆為自由輸入，不綁定單一法律體系。
+- `/projects/[projectId]/cases/[caseId]`：案件詳情與其關聯證據。
+- 證據表格依**記錄時的精確度**顯示日期：只知道年份的文件顯示 `2023`，不會補成 `2023-01-01`。
+- 鎖定的專案**不顯示統計數字**而非顯示 0（0 會被讀成「這個專案是空的」）。
+- 尚未實作的功能以 `NotImplemented` 元件標示並附上里程碑編號，不以假按鈕冒充。
+
+**安全修正**
+
+- `supabase/migrations/0014_project_select_owner.sql`：修正 `insert into projects ... returning` 被 RLS 拒絕的問題。SELECT policy 經由 STABLE 的 `app.can_read_project()` 重新讀表，看不到同一語句正在插入的資料列。此問題在雲端同樣會發生（PostgREST 一律加上 RETURNING），M2a 的測試因 fixtures 使用 service role 而未涵蓋。
+- `tests/security/project-create.test.ts`：5 項回歸測試，以 `authenticated` 角色插入，並驗證離開工作區後連專案資料列都讀不到。
+
+**測試**
+
+- vitest 改為兩個 project：`unit`（jsdom）與 `server`（node，PGlite 需要檔案系統與 WebAssembly）。
+- `tests/integration/server-stack.test.ts`：15 項，涵蓋 bootstrap、guards、鎖定專案不洩漏統計與內容、`storage_path` 永不進入 DTO、日期精確度、建立專案會同時建立 owner 成員列、跨專案 case id 被拒。
+- `tests/e2e/projects.spec.ts`：13 項（chromium + mobile 共 26），以 production build 驗證建立專案／案件、日期精確度、未上傳檔案標示、本機身分警示列、不存在與格式錯誤的 id 皆回 404。
+- 合計：99 項 vitest（28 unit + 15 integration + 56 security）+ 30 項 Playwright。
+
+### Notes — M3
+
+- 認證仍未實作（M2b）。本階段刻意以可驗證的本機身分替身取代「寫了但無法執行的認證程式碼」，並在介面與文件中明確標示。
+- 鎖定專案的畫面尚未在瀏覽器中走過一次，因為還沒有設定專案密碼的介面（M4）。
+
 ### Added — Phase 1 · M2a: Database & Authorization Layer (2026-12-21)
 
 - `supabase/migrations/0001`–`0013`：40 張資料表、helper functions、全部 RLS policies、向量與全文檢索函式。

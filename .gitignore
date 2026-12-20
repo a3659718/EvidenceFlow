@@ -73,3 +73,6 @@ logs/
 
 # === Vercel ===
 .vercel
+
+# Local data driver (PGlite). Never commit a database that may hold real evidence.
+.evidenceflow/

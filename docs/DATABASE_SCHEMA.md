@@ -905,6 +905,18 @@ Seed 不會自行建立帳號：它會附著在「第一個已存在的帳號」
 
 ---
 
+## 6.1 Migration 0014 — `insert ... returning` 修正
+
+`projects_select_member` 原本只經由 `app.can_read_project(id)` 判斷。該函式是 `STABLE`，讀取的是語句開始時的快照，**看不到同一語句正在插入的資料列**；而 PostgreSQL 在 INSERT 帶 `RETURNING` 時會對新資料列套用 SELECT policy，於是建立專案一律失敗（`new row violates row-level security policy`）。
+
+`0014` 增加一個不需要重新讀表的條件：**你可以讀取自己擁有、且你仍是其工作區成員的專案**。這正是 INSERT policy 已經要求的條件，因此沒有放寬任何權限；專案**內容**仍然經由未更動的 `app.can_access_project()`，被移出工作區的人依舊讀不到案件與證據。
+
+此問題不限於本機驅動：PostgREST（Supabase）對每個 insert 都會加上 `RETURNING`，雲端同樣會踩到。回歸測試見 `tests/security/project-create.test.ts`。
+
+> M2a 的隔離測試沒有抓到這個問題，因為 fixtures 一律以 service role 建立資料（service role 繞過 RLS）。教訓：**fixtures 不該走和受測程式不同的路徑**。
+
+---
+
 ## 7. RLS 的驗證方式
 
 政策本身由 `tests/security/` 以 **PGlite**（在 Node 行程內執行的真實 PostgreSQL）驗證：套用真正的 migration，再以 `authenticated` 角色直接查資料庫，完全繞過應用程式。這代表測試檢驗的是政策，而不是 API 的檢查邏輯。

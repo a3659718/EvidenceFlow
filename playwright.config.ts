@@ -36,5 +36,17 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
+    /**
+     * The suite creates projects and cases, so it gets its own data directory
+     * and never writes to the one a developer is using. `npm run test:e2e`
+     * clears it first, which is what makes the seeded example project a
+     * reliable fixture.
+     */
+    env: {
+      EF_DATA_DRIVER: 'local',
+      EF_LOCAL_DATA_DIR: '.evidenceflow/e2e',
+      EF_LOCAL_USER_EMAIL: 'e2e@evidenceflow.test',
+      EF_LOCAL_SEED: 'true',
+    },
   },
 });
