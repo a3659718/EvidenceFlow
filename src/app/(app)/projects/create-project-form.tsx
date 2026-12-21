@@ -22,13 +22,14 @@ export function CreateProjectForm({ workspaces }: { workspaces: Workspace[] }) {
 
   const [state, action] = useActionState(createProjectAction, EMPTY);
   const formRef = useRef<HTMLFormElement>(null);
-  const succeeded = !state.error && !state.errorKey;
 
   useEffect(() => {
-    // Clear the fields once the action came back clean, so the next project
-    // does not start from the previous one's values.
-    if (succeeded) formRef.current?.reset();
-  }, [succeeded, state]);
+    // Clear the fields once a submit came back clean, so the next project does
+    // not start from the previous one's values. Keyed on `ok`, which is absent
+    // until an action has actually run: resetting on "no error" would fire on
+    // mount and discard whatever was typed before hydration.
+    if (state.ok) formRef.current?.reset();
+  }, [state]);
 
   const message = state.errorKey
     ? // Keys come from the zod schema; anything unexpected falls back.

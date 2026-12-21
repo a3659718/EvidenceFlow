@@ -95,7 +95,8 @@
     "lockedBody": "Its contents need the project password. The lock is enforced by the database, not just hidden by the interface.",
     "roleLabel": "Role",
     "updatedLabel": "Last updated",
-    "openProject": "Open project"
+    "openProject": "Open project",
+    "backToProject": "Back to project"
   },
   "projectStatus": {
     "active": "Active",
@@ -172,5 +173,63 @@
     "required": "This field is required.",
     "tooLong": "This value is too long.",
     "failed": "Please check the values you entered."
+  },
+  "lock": {
+    "settingsLink": "Security",
+    "settingsTitle": "Project security",
+    "settingsIntro": "A project password is a second step after signing in, for shared or unattended machines. It is not encryption.",
+    "statusHeading": "Current state",
+    "statusLocked": "Password set",
+    "statusUnlocked": "No password",
+    "statusLockedBody": "The project password is required before this project's contents open.",
+    "statusUnlockedBody": "This project has no password: workspace members read it according to their role.",
+    "notEncryptionNotice": "A project password stops someone at this computer. It is not encryption at rest — the database itself, and anyone holding the service key, can still read the contents. For sensitive evidence, rely on account permissions and on how the deployment is protected as well.",
+    "idleLockLabel": "Locks after idle",
+    "ttlLabel": "Unlock lasts",
+    "expiresLabel": "This unlock expires (UTC)",
+    "idleDeadlineLabel": "Idle deadline (UTC)",
+    "minutes": "{count} minutes",
+    "passwordLabel": "Project password",
+    "currentPasswordLabel": "Current project password",
+    "newPasswordLabel": "New project password",
+    "confirmLabel": "Repeat the new password",
+    "passwordHint": "At least {min} characters. Length matters more than mixing cases and digits — a memorable phrase works well.",
+    "unlockSubmit": "Unlock project",
+    "setHeading": "Set a project password",
+    "setBody": "Once set, this project's cases and evidence need the password before they open.",
+    "setSubmit": "Set password and lock",
+    "changeHeading": "Change the project password",
+    "changeHint": "Changing it ends every current unlock immediately, including your own on other devices.",
+    "changeSubmit": "Change password",
+    "removeHeading": "Remove the project password",
+    "removeWarning": "After this the project no longer asks for a password, and workspace members read its contents according to their role.",
+    "removeSubmit": "Remove password",
+    "lockNowHeading": "Lock now",
+    "lockNowBody": "Ends your own unlock of this project. Other members' unlocks are untouched.",
+    "lockNowSubmit": "Lock now",
+    "unlockFirst": "Unlock this project first to change or remove its password.",
+    "ownerOnlyNotice": "Only the project owner can set, change or remove the project password.",
+    "done": {
+      "unlocked": "Unlocked.",
+      "locked": "Locked.",
+      "passwordSet": "Project password set.",
+      "passwordChanged": "Project password changed; other unlocks have ended.",
+      "passwordRemoved": "Project password removed."
+    },
+    "errors": {
+      "passwordWrong": "That project password is not correct.",
+      "currentPasswordWrong": "The current project password is not correct.",
+      "passwordTooShort": "That password is too short.",
+      "passwordMismatch": "The two passwords do not match.",
+      "passwordUnchanged": "The new password must differ from the current one.",
+      "passwordSameAsProjectName": "The password must not be the project name.",
+      "tooLong": "That is too long.",
+      "required": "This field is required.",
+      "unlockRateLimited": "Too many attempts. Try again in {minutes} minutes.",
+      "unlockTemporarilyBlocked": "Unlocking this project is temporarily blocked. Try again later.",
+      "projectLocked": "This project is locked.",
+      "ownerOnly": "Only the project owner can do this.",
+      "generic": "That did not go through. Try again."
+    }
   }
 }

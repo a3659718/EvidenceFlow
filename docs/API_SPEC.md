@@ -109,6 +109,27 @@ Cursor-based：`?limit=50&cursor=<opaque>`，回應 `meta.cursor` 為下一頁�
 
 **Rate limit**：`unlock` 每 IP 每分鐘 10 次、每 (user, project) 每 5 分鐘 5 次；連續失敗 10 次鎖定 15 分鐘。所有結果（成功與失敗）寫入 `audit_logs`。
 
+#### M4 的實作狀態
+
+M4 以 **server actions** 實作，不是上表的 REST 端點。原因是這些操作全部由表單送出，Next.js 會對每個 server action 請求檢查 `Origin`（即 CSRF 防護），而密碼只以 `FormData` 傳遞、直接交給 service，不經過任何序列化的 JSON 回應。上表的 REST 形式保留給 M2b 之後的外部 API。
+
+| Server action（`src/app/(app)/projects/[projectId]/lock-actions.ts`） | 對應 service | 權限 |
+|---|---|---|
+| `setProjectPasswordAction` | `setProjectPassword` | owner，且專案目前未鎖定 |
+| `changeProjectPasswordAction` | `changeProjectPassword` | owner，且必須已解鎖 + 正確的目前密碼 |
+| `removeProjectPasswordAction` | `removeProjectPassword` | owner，且必須已解鎖 + 正確的目前密碼 |
+| `unlockProjectAction` | `unlockProject` | 任一成員 |
+| `lockProjectAction` | `lockProjectNow` | 任一成員（只影響自己的解鎖） |
+
+與上表的差異，以及理由：
+
+- **沒有 heartbeat 端點。** `last_active_at` 由 `requireProjectMember()` 在每次開啟專案時更新。獨立的 heartbeat 會讓一個只是開著分頁、沒有在用的瀏覽器無限期維持解鎖，那正是閒置鎖要防的情況。
+- **`lock` 只撤銷呼叫者自己的 session**，不是全專案。一位成員能把其他人一起鎖出去的話，那是干擾同事的手段，不是安全功能。變更密碼則確實撤銷全部。
+- **實際的 rate limit 是每 (user, project) 每 15 分鐘 5 次**，達到後連正確密碼也拒絕。per-IP 限制與指數退避尚未實作（KNOWN_ISSUES K14）。
+- **`password/reset-request` 尚未實作**：需要 Email 寄送，屬於 M2b 之後。目前忘記專案密碼等於無法開啟該專案的內容——安全設定頁尚未明說這一點，列為 M5 的文案工作。
+
+錯誤碼對應：密碼錯誤回 `VALIDATION_FAILED`（422，訊息為 i18n key），達到次數限制回 `RATE_LIMITED`（429），鎖定專案的內容請求回 `PROJECT_LOCKED`（423）。
+
 ---
 
 ## 5. Case

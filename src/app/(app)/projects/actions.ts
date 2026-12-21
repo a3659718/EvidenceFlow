@@ -19,6 +19,15 @@ export interface FormState {
   error?: string;
   /** The message key for a validation failure, resolved by the client. */
   errorKey?: string;
+  /**
+   * Set only when a submit actually succeeded.
+   *
+   * A form cannot tell "nothing has happened yet" from "the last submit was
+   * clean" by looking at the absence of an error, and treating the initial
+   * state as success made the forms clear themselves the moment they hydrated
+   * — wiping anything typed before React caught up.
+   */
+  ok?: true;
 }
 
 function text(data: FormData, key: string): string {
@@ -53,7 +62,7 @@ export async function createProjectAction(
   }
 
   revalidatePath('/projects');
-  return {};
+  return { ok: true };
 }
 
 export async function createCaseAction(
@@ -77,5 +86,5 @@ export async function createCaseAction(
   }
 
   revalidatePath(`/projects/${projectId}`);
-  return {};
+  return { ok: true };
 }

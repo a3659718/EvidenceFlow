@@ -7,6 +7,7 @@ export type AppErrorCode =
   | 'NOT_FOUND'
   | 'PROJECT_LOCKED'
   | 'VALIDATION_FAILED'
+  | 'RATE_LIMITED'
   | 'CONFLICT'
   | 'NOT_IMPLEMENTED';
 
@@ -16,6 +17,7 @@ const STATUS: Record<AppErrorCode, number> = {
   NOT_FOUND: 404,
   PROJECT_LOCKED: 423,
   VALIDATION_FAILED: 422,
+  RATE_LIMITED: 429,
   CONFLICT: 409,
   NOT_IMPLEMENTED: 501,
 };

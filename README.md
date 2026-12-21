@@ -8,12 +8,13 @@ EvidenceFlow — AI Investigation & Evidence Intelligence Platform
 
 ---
 
-## ⚠️ 目前狀態：Phase 1 · M1、M2a、M3 完成
+## ⚠️ 目前狀態：Phase 1 · M1、M2a、M3、M4 完成
 
-**應用程式骨架 ＋ 完整資料庫與權限層 ＋ 專案／案件／證據管理 ＋ 完整設計文件。**
+**應用程式骨架 ＋ 完整資料庫與權限層 ＋ 專案／案件／證據管理 ＋ 專案密碼鎖 ＋ 完整設計文件。**
 
 - `npm run dev` 之後開啟 `/projects` 即可建立專案與案件、瀏覽範例證據。資料存放於行程內的真實 PostgreSQL（PGlite），**不需要 Docker、Supabase 帳號或任何 API Key**。
 - 畫面上的每一個數字都來自實際查詢；尚未實作的功能以虛線面板標示里程碑，不以假按鈕冒充。
+- 專案可設定密碼鎖（Argon2id）。鎖定後，內容在**資料庫層**就讀不到：解鎖需要同時持有解鎖工作階段與對應的 `httpOnly` Cookie，閒置逾時與「立即鎖定」都是真的。
 - `npm run test:security` 會套用全部 migration，並以 `authenticated` 角色直接驗證 RLS 政策。
 
 > **認證尚未實作。** 本機驅動以設定檔指定的單一身分回應所有請求：沒有註冊、沒有密碼驗證、沒有工作階段。
@@ -55,9 +56,9 @@ Phase 0 的設計文件：
 | Project／Case 建立與瀏覽、Evidence 清單、真實統計 | ✅ | M3 |
 | 註冊／登入／Email 驗證 | ⬜ | M2b（需 Supabase 專案） |
 | Workspace 切換、專案封存與刪除 | ⬜ | M5 |
-| Workspace / Project / Case 管理 | ⬜ | M3 |
-| Dashboard（真實統計） | ⬜ | M3 |
-| 專案密碼保護與解鎖工作階段 | ⬜ | M4 |
+| Dashboard（真實統計） | ⬜ | M5 |
+| 專案密碼保護與解鎖工作階段 | ✅ | M4 |
+| 閒置自動鎖定、立即鎖定、解鎖嘗試次數限制、稽核日誌 | ✅ | M4 |
 | 多分頁工作區與狀態還原 | ⬜ | M5 |
 
 ### Phase 2 — Evidence Management

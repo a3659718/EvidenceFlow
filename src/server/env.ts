@@ -11,6 +11,13 @@ import { z } from 'zod';
  */
 const serverEnvSchema = z.object({
   /**
+   * Read here so that the one place allowed to touch process.env stays the one
+   * place. Cookies carrying a credential are marked Secure everywhere but
+   * development, where the app is served over plain http on localhost.
+   */
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+
+  /**
    * Which database the server talks to.
    *
    * - `local`   — an in-process PostgreSQL (PGlite) in a local data directory.
@@ -30,6 +37,13 @@ const serverEnvSchema = z.object({
   EF_LOCAL_USER_EMAIL: z.email().default('local@evidenceflow.test'),
   EF_LOCAL_USER_NAME: z.string().min(1).default('Local User'),
 
+  /**
+   * Salt for the audit log's ip_hash. Optional, and when it is absent no
+   * address is recorded at all: see hashClientAddress() for why an unsalted
+   * hash of an IP address would be worse than storing nothing.
+   */
+  EF_AUDIT_IP_SALT: z.string().min(16).optional(),
+
   /** Load the fictional example project on first boot of an empty database. */
   EF_LOCAL_SEED: z
     .enum(['true', 'false'])
@@ -45,11 +59,13 @@ export function serverEnv(): ServerEnv {
   if (cached) return cached;
 
   const parsed = serverEnvSchema.safeParse({
+    NODE_ENV: process.env.NODE_ENV,
     EF_DATA_DRIVER: process.env.EF_DATA_DRIVER,
     EF_LOCAL_DATA_DIR: process.env.EF_LOCAL_DATA_DIR,
     EF_LOCAL_USER_EMAIL: process.env.EF_LOCAL_USER_EMAIL,
     EF_LOCAL_USER_NAME: process.env.EF_LOCAL_USER_NAME,
     EF_LOCAL_SEED: process.env.EF_LOCAL_SEED,
+    EF_AUDIT_IP_SALT: process.env.EF_AUDIT_IP_SALT,
   });
 
   if (!parsed.success) {
@@ -61,4 +77,9 @@ export function serverEnv(): ServerEnv {
 
   cached = parsed.data;
   return cached;
+}
+
+/** Whether cookies that carry a credential must be marked Secure. */
+export function secureCookies(): boolean {
+  return serverEnv().NODE_ENV === 'production';
 }

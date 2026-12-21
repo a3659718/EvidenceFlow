@@ -21,6 +21,15 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const MIGRATIONS_DIR = path.join(REPO_ROOT, 'supabase', 'migrations');
 const AUTH_SHIM = path.join(REPO_ROOT, 'supabase', 'local', 'auth-shim.sql');
 
+export interface AsOptions {
+  /**
+   * Raw unlock tokens this simulated request presents, as the unlock cookies
+   * would. A locked project stays locked without the token that matches its
+   * session row (migration 0015).
+   */
+  unlockTokens?: string[];
+}
+
 export interface TestUser {
   id: string;
   email: string;
@@ -35,6 +44,7 @@ export interface TestDatabase {
     user: TestUser | string,
     sql: string,
     params?: unknown[],
+    options?: AsOptions,
   ): Promise<T[]>;
   /** Runs one statement as the unauthenticated `anon` role. */
   anon<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
@@ -83,12 +93,17 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     claims: Record<string, unknown> | null,
     sql: string,
     params: unknown[],
+    options: AsOptions = {},
   ): Promise<T[]> {
     await db.exec('begin');
     try {
       await db.query('select set_config($1, $2, true)', [
         'request.jwt.claims',
         claims ? JSON.stringify(claims) : '',
+      ]);
+      await db.query('select set_config($1, $2, true)', [
+        'app.unlock_tokens',
+        (options.unlockTokens ?? []).join(','),
       ]);
       await db.exec(`set local role ${role}`);
       const result = await db.query<T>(sql, params);
@@ -106,9 +121,20 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       return result.rows;
     },
 
-    async as<T>(user: TestUser | string, sql: string, params: unknown[] = []) {
+    async as<T>(
+      user: TestUser | string,
+      sql: string,
+      params: unknown[] = [],
+      options: AsOptions = {},
+    ) {
       const id = typeof user === 'string' ? user : user.id;
-      return runAs<T>('authenticated', { sub: id, role: 'authenticated' }, sql, params);
+      return runAs<T>(
+        'authenticated',
+        { sub: id, role: 'authenticated' },
+        sql,
+        params,
+        options,
+      );
     },
 
     async anon<T>(sql: string, params: unknown[] = []) {

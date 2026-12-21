@@ -917,6 +917,33 @@ Seed 不會自行建立帳號：它會附著在「第一個已存在的帳號」
 
 ---
 
+## 6.2 Migration 0015 — 讓專案鎖真的是一把鎖
+
+`0003` 建好了鎖的資料表，`0012` 的 `app.is_project_unlocked()` 則是第一版判斷。它少了兩件事，而且兩件都屬於「看起來有在鎖、其實沒有」的那一類：
+
+1. **沒有任何東西需要被出示。** 資料庫裡有一筆解鎖 session 本身就夠了，瀏覽器的 Cookie 是裝飾品——清掉它，專案照樣開著。
+2. **`projects.idle_lock_minutes` 從未被讀取。** 「閒置 15 分鐘自動鎖定」是一個欄位，不是一個行為。
+
+`0015` 把兩者補上：
+
+```sql
+and s.last_active_at > now() - make_interval(mins => p.idle_lock_minutes)
+and s.token_hash = any (app.presented_unlock_tokens())
+```
+
+`app.presented_unlock_tokens()` 讀取交易層級的 `app.unlock_tokens`（由 `withUser()` 以 Cookie 原始值設定），以內建 `sha256()` 雜湊後回傳。雜湊放在資料庫端是刻意的：儲存的 `token_hash` 因此是驗證值而非憑證，資料庫外洩也無法拿來解鎖。代價是原始 token 出現在查詢參數中，所以不得開啟記錄參數的資料庫日誌。
+
+同時新增：
+
+| 物件 | 用途 |
+|---|---|
+| `app.revoke_unlock_sessions(project_id, reason, user_id?)` | 「立即鎖定」與「變更密碼」共用的撤銷動作；未授權給 `authenticated` |
+| `projects_lock_requires_password`（constraint trigger） | 不允許「`is_locked = true` 但沒有 `project_passwords` 資料列」的專案存在——那會是一個任何人都打不開的專案 |
+
+> 這個 trigger 一加上就立刻擋下了既有測試 fixture 中「直接把專案標記為鎖定」的寫法，也就是它存在的理由。
+
+---
+
 ## 7. RLS 的驗證方式
 
 政策本身由 `tests/security/` 以 **PGlite**（在 Node 行程內執行的真實 PostgreSQL）驗證：套用真正的 migration，再以 `authenticated` 角色直接查資料庫，完全繞過應用程式。這代表測試檢驗的是政策，而不是 API 的檢查邏輯。
@@ -931,7 +958,8 @@ npm run test:security
 |---|---|
 | `migrations.test.ts` | 所有資料表存在；**每一張表都已 enable + force RLS**；`anon` 無任何授權；密碼表對 `authenticated` 零授權且無任何 policy |
 | `tenant-isolation.test.ts` | User A 無法讀、改、刪 User B 的 workspace／project／case／evidence／chunk／embedding；無法自行加入他人專案或工作空間；無法讀取密碼雜湊與他人解鎖工作階段 |
-| `project-lock.test.ts` | 鎖定專案僅列出專案本身，所有內容表與檢索函式回傳空集合；寫入被拒；過期／已撤銷的解鎖工作階段無效；A 的解鎖不會讓 B 也看得到 |
+| `project-lock.test.ts` | 鎖定專案僅列出專案本身，所有內容表與檢索函式回傳空集合；寫入被拒；過期／已撤銷／閒置逾時的解鎖工作階段無效；**未出示 token、出示錯誤 token、出示儲存的 hash 一律無效**；A 的解鎖不會讓 B 也看得到；無法把專案標記為鎖定但不設密碼 |
+| `password-hashing.test.ts` | 專案密碼為 Argon2id 且參數符合 OWASP；每次雜湊有不同 salt；損毀的雜湊讀作密碼錯誤；解鎖 token 的熵與雜湊儲存 |
 | `search-leakage.test.ts` | 全文與語意檢索都只回傳可存取專案的 chunk；傳入他人 project_id 只會縮小範圍，不會擴大 |
 | `seed.test.ts` | 範例資料為虛構、可重複執行、同一證據跨案件不複製、年度精確度不被補齊 |
 

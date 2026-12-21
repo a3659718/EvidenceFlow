@@ -95,7 +95,8 @@
     "lockedBody": "內容需要輸入專案密碼才能讀取。鎖定狀態由資料庫強制執行，不只是介面隱藏。",
     "roleLabel": "角色",
     "updatedLabel": "最後更新",
-    "openProject": "開啟專案"
+    "openProject": "開啟專案",
+    "backToProject": "回到專案"
   },
   "projectStatus": {
     "active": "進行中",
@@ -172,5 +173,63 @@
     "required": "此欄位為必填。",
     "tooLong": "內容過長。",
     "failed": "請檢查輸入內容。"
+  },
+  "lock": {
+    "settingsLink": "安全設定",
+    "settingsTitle": "專案安全設定",
+    "settingsIntro": "專案密碼是在帳號登入之外再加一道關卡，用於共用或無人看管的電腦。它不是加密。",
+    "statusHeading": "目前狀態",
+    "statusLocked": "已設定密碼",
+    "statusUnlocked": "未設定密碼",
+    "statusLockedBody": "開啟此專案內容前需要輸入專案密碼。",
+    "statusUnlockedBody": "此專案未設定密碼，工作區成員依其角色即可讀取。",
+    "notEncryptionNotice": "專案密碼只阻擋使用這台電腦的人，並非靜態加密：資料庫本身與持有服務金鑰的人仍可讀取內容。重要證據請同時依賴帳號權限與部署環境的保護。",
+    "idleLockLabel": "閒置自動鎖定",
+    "ttlLabel": "解鎖有效時間",
+    "expiresLabel": "本次解鎖到期（UTC）",
+    "idleDeadlineLabel": "閒置到期（UTC）",
+    "minutes": "{count} 分鐘",
+    "passwordLabel": "專案密碼",
+    "currentPasswordLabel": "目前的專案密碼",
+    "newPasswordLabel": "新的專案密碼",
+    "confirmLabel": "再輸入一次新密碼",
+    "passwordHint": "至少 {min} 個字元。長度比混合大小寫數字更有用，建議用一句好記的話。",
+    "unlockSubmit": "解鎖專案",
+    "setHeading": "設定專案密碼",
+    "setBody": "設定後，本專案的案件與證據需要輸入此密碼才能開啟。",
+    "setSubmit": "設定密碼並鎖定",
+    "changeHeading": "變更專案密碼",
+    "changeHint": "變更密碼會讓所有人目前的解鎖立即失效，包含你自己在其他裝置上的解鎖。",
+    "changeSubmit": "變更密碼",
+    "removeHeading": "移除專案密碼",
+    "removeWarning": "移除後，本專案不再需要專案密碼，工作區成員依其角色即可直接讀取內容。",
+    "removeSubmit": "移除密碼",
+    "lockNowHeading": "立即鎖定",
+    "lockNowBody": "結束你在此專案的解鎖狀態。其他成員的解鎖不受影響。",
+    "lockNowSubmit": "立即鎖定",
+    "unlockFirst": "請先解鎖此專案，才能變更或移除密碼。",
+    "ownerOnlyNotice": "只有專案擁有者可以設定、變更或移除專案密碼。",
+    "done": {
+      "unlocked": "已解鎖。",
+      "locked": "已鎖定。",
+      "passwordSet": "已設定專案密碼。",
+      "passwordChanged": "已變更專案密碼，其他解鎖已失效。",
+      "passwordRemoved": "已移除專案密碼。"
+    },
+    "errors": {
+      "passwordWrong": "專案密碼不正確。",
+      "currentPasswordWrong": "目前的專案密碼不正確。",
+      "passwordTooShort": "密碼長度不足。",
+      "passwordMismatch": "兩次輸入的密碼不一致。",
+      "passwordUnchanged": "新密碼不能與目前的密碼相同。",
+      "passwordSameAsProjectName": "密碼不能與專案名稱相同。",
+      "tooLong": "內容過長。",
+      "required": "此欄位為必填。",
+      "unlockRateLimited": "嘗試次數過多，請於 {minutes} 分鐘後再試。",
+      "unlockTemporarilyBlocked": "此專案的解鎖已被暫時停用，請稍後再試。",
+      "projectLocked": "此專案目前為鎖定狀態。",
+      "ownerOnly": "只有專案擁有者可以執行這個動作。",
+      "generic": "操作未完成，請再試一次。"
+    }
   }
 }

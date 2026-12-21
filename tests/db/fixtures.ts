@@ -2,6 +2,8 @@
  * Two tenants with a full stack of records each, inserted as the service role
  * so the fixtures themselves are not subject to the policies under test.
  */
+import { createHash, randomBytes } from 'node:crypto';
+
 import type { TestDatabase, TestUser } from './harness';
 
 export interface Tenant {
@@ -29,12 +31,25 @@ export async function seedTenant(
   const user = await db.createUser(email);
 
   const [project] = await db.service<{ id: string }>(
-    `insert into projects (workspace_id, name, owner_id, created_by, is_locked)
-     values ($1, $2, $3, $3, $4)
+    `insert into projects (workspace_id, name, owner_id, created_by)
+     values ($1, $2, $3, $3)
      returning id`,
-    [user.workspaceId, `${label} project`, user.id, options.locked ?? false],
+    [user.workspaceId, `${label} project`, user.id],
   );
   const projectId = project!.id;
+
+  if (options.locked ?? false) {
+    // A project cannot be locked without a password row (migration 0015), so
+    // the hash goes in first. These RLS tests never verify it — the real
+    // Argon2id path is covered in tests/security/project-password.test.ts —
+    // hence a value that cannot be mistaken for a hash of anything.
+    await db.service(
+      `insert into project_passwords (project_id, password_hash, set_by)
+       values ($1, 'not-a-real-hash:rls-fixture', $2)`,
+      [projectId, user.id],
+    );
+    await db.service('update projects set is_locked = true where id = $1', [projectId]);
+  }
 
   await db.service(
     `insert into project_members (project_id, workspace_id, user_id, role)
@@ -128,17 +143,28 @@ export async function seedTenant(
   };
 }
 
-/** Grants a live unlock session, as the unlock endpoint does. */
+/**
+ * Grants a live unlock session, as the unlock endpoint does, and returns the
+ * raw token. Pass it back through `db.as(..., { unlockTokens: [token] })`:
+ * since migration 0015 the row alone unlocks nothing.
+ */
 export async function unlockProject(
   db: TestDatabase,
   tenant: Pick<Tenant, 'projectId'> & { user: TestUser },
   minutes = 60,
 ): Promise<string> {
-  const [row] = await db.service<{ id: string }>(
+  const token = randomBytes(32).toString('base64url');
+
+  await db.service(
     `insert into project_unlock_sessions (project_id, user_id, token_hash, expires_at)
-     values ($1, $2, 'hash', now() + make_interval(mins => $3))
-     returning id`,
-    [tenant.projectId, tenant.user.id, minutes],
+     values ($1, $2, $3, now() + make_interval(mins => $4))`,
+    [
+      tenant.projectId,
+      tenant.user.id,
+      createHash('sha256').update(token).digest('hex'),
+      minutes,
+    ],
   );
-  return row!.id;
+
+  return token;
 }

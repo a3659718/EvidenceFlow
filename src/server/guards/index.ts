@@ -3,6 +3,7 @@ import 'server-only';
 import { getIdentity, type Identity } from '@/server/auth/identity';
 import { withUser } from '@/server/db';
 import { AppError } from '@/server/errors';
+import { touchUnlockIfPresent } from '@/server/security/unlock-session';
 
 /**
  * Request guards.
@@ -36,6 +37,8 @@ export interface ProjectAccess {
   identity: Identity;
   projectId: string;
   role: ProjectRole;
+  /** Whether this project asks for a password at all. */
+  isLocked: boolean;
   /** False when the project is password-locked and this user has not unlocked it. */
   unlocked: boolean;
 }
@@ -62,8 +65,10 @@ export async function requireProjectMember(projectId: string): Promise<ProjectAc
   const identity = await requireUser();
 
   const access = await withUser(identity.userId, async (db) =>
-    db.maybeOne<{ role: ProjectRole | null; unlocked: boolean }>(
-      'select app.project_role($1) as role, app.is_project_unlocked($1) as unlocked',
+    db.maybeOne<{ role: ProjectRole | null; is_locked: boolean; unlocked: boolean }>(
+      `select app.project_role($1) as role,
+              app.is_project_unlocked($1) as unlocked,
+              coalesce((select p.is_locked from projects p where p.id = $1), false) as is_locked`,
       [projectId],
     ),
   );
@@ -72,7 +77,21 @@ export async function requireProjectMember(projectId: string): Promise<ProjectAc
     throw new AppError('NOT_FOUND', 'Project not found.');
   }
 
-  return { identity, projectId, role: access.role, unlocked: access.unlocked };
+  // Reaching a project at all counts as using it, so the idle countdown
+  // restarts here rather than in requireUnlocked: the project page resolves
+  // membership and branches on `unlocked` itself, and a read that never calls
+  // requireUnlocked would otherwise let the window close under an active user.
+  if (access.is_locked && access.unlocked) {
+    await touchUnlockIfPresent(projectId, identity.userId);
+  }
+
+  return {
+    identity,
+    projectId,
+    role: access.role,
+    isLocked: access.is_locked,
+    unlocked: access.unlocked,
+  };
 }
 
 /** Membership plus a live unlock session. Required before reading any content. */

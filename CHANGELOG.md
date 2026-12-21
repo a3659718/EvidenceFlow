@@ -4,6 +4,50 @@
 
 ## [Unreleased]
 
+### Added — Phase 1 · M4: Project Password Lock (2026-12-22)
+
+**鎖本身**
+
+- `src/server/security/password.ts`：Argon2id（`@node-rs/argon2`），參數明寫為 OWASP 建議的 `m=19456, t=2, p=1`，不依賴套件預設值——預設值日後改動不應悄悄弱化既有雜湊。`verifyPassword()` 對損毀的儲存值回傳 false 而非拋例外；`needsRehash()` 讓參數調高後能在下次成功解鎖時升級。
+- `src/server/security/tokens.ts`：解鎖 token 為 32 bytes CSPRNG，資料庫只存 SHA-256。此處用 SHA-256 而非 Argon2 是刻意的：token 沒有可猜測的輸入，而這個雜湊每一次查詢都要跑。
+- `src/server/security/unlock-cookie.ts`：每專案一個 `httpOnly` / `SameSite=Strict` Cookie，production 下 `Secure`。解鎖 A 對 B 不帶任何權限。
+- `src/server/services/project-lock.ts`：設定／變更／移除密碼、解鎖、立即鎖定。變更與移除都需要目前密碼且專案必須已解鎖——否則一台沒鎖螢幕的電腦就足以接管專案。
+- `src/server/audit.ts`：`audit_logs` 寫入層與速率限制的計數來源。
+- `/projects/[projectId]/security`：專案安全設定頁；專案頁的鎖定畫面改為真正的解鎖表單（M3 時是 `NotImplemented` 面板）。
+
+**安全修正：Cookie 以前不是憑證**
+
+- `supabase/migrations/0015_project_lock_runtime.sql`：M2a 的 `app.is_project_unlocked()` 只問「資料庫裡有沒有這筆解鎖工作階段」，於是**清除 Cookie 後鎖定專案依然開著**，「立即鎖定」也只在它同時刪掉資料列時才有效。現在該函式要求請求實際送出對應的 token：伺服器把 Cookie 原始值放進交易層級的 `app.unlock_tokens`，SQL 端以內建 `sha256()` 雜湊後比對 `token_hash`。雜湊放在資料庫端，讓儲存值是驗證值而非憑證。
+- 同一個 migration 補上第二個缺口：`projects.idle_lock_minutes` 先前從未被讀取，「閒置 15 分鐘自動鎖定」是一個欄位而不是一個行為。
+- 新增 `projects_lock_requires_password` constraint trigger：不允許存在「已鎖定但沒有密碼」的專案。這個 trigger 一加上就立刻擋下既有 fixture 的寫法，也就是它存在的理由。
+- Token 的收集放在 `withUser()` 內而非各呼叫端。失敗模式決定了位置：忘記傳入不會報錯，只會讓鎖定專案「看起來就是鎖著的」。
+
+**修正：表單在 hydration 時清空自己**
+
+- `create-project-form.tsx` / `create-case-form.tsx` 以「沒有錯誤」判斷成功，而初始狀態就沒有錯誤，於是 `reset()` 會在掛載時執行一次——**在 hydration 完成前輸入的內容會被清掉**。改為以 action 回傳的 `ok` 旗標判斷。這是 M4 增加 e2e 負載後暴露的既有 bug，不是新引入的。
+
+**速率限制與稽核**
+
+- 解鎖失敗以 `audit_logs` 中「該使用者 × 該專案」的筆數計算：15 分鐘內 5 次後，連正確密碼也一併拒絕。刻意不做專案層級的總閘門——那會讓任何成員故意輸錯就能把其他人鎖在門外（K14）。
+- 新增 `RATE_LIMITED`（429）錯誤碼。
+- `EF_AUDIT_IP_SALT` 未設定時**完全不記錄**來源位址。未加鹽的 IP 雜湊幾秒就能還原，那等於把個資以「看起來有保護」的形式存下來。
+
+**測試**
+
+- `tests/security/password-hashing.test.ts`（12 項）：斷言 `$argon2id$v=19$m=19456,t=2,p=1$` 字首而不只是形狀；salt、損毀值、token 熵與雜湊儲存。
+- `tests/security/project-lock.test.ts`：14 項（原 9 項），新增未出示 token／出示錯誤 token／出示儲存的 hash 皆無效、閒置逾時後失效且活動後恢復、無法標記為鎖定但不設密碼。
+- `tests/integration/server-stack.test.ts`：27 項（原 15 項），`next/headers` 以帶真實 Cookie jar 的替身實作，因此整段機制（service 發 Cookie → 下一次查詢出示 → 資料庫判定）都在測試範圍內。
+- `tests/e2e/project-lock.spec.ts`：設定密碼 → 立即鎖定 → 錯誤密碼 → 正確密碼的完整流程；Cookie 屬性；清除 Cookie 後立即關閉。
+- 合計：128 項 vitest（28 unit + 27 integration + 73 security）+ 34 項 Playwright。
+- **有效性已驗證**：從 migration `0015` 拿掉 token 綁定與閒置檢查後，5 項測試確實失敗。
+
+### Notes — M4
+
+- 認證仍未實作（M2b）。專案密碼是帳號登入之外的第二道關卡，不是登入的替代品。
+- **專案密碼不是加密。** 已鎖定專案的內容在資料庫中仍是明文；安全設定頁明說這一點。
+- 忘記專案密碼目前無法復原（`password/reset-request` 需要 Email，屬於 M2b 之後）。
+- `e2e` 的 worker 數調整為 2：本機驅動只有一條序列化的連線，更多 worker 只會排隊，讓斷言在等待上失敗而非在行為上失敗。
+
 ### Added — Phase 1 · M3: Projects, Cases & Evidence (2026-12-21)
 
 **本機資料驅動層（取代等待 Supabase）**

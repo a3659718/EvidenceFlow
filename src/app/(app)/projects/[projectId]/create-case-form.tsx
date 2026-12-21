@@ -19,11 +19,12 @@ export function CreateCaseForm({ projectId }: { projectId: string }) {
 
   const [state, action] = useActionState(createCaseAction, EMPTY);
   const formRef = useRef<HTMLFormElement>(null);
-  const succeeded = !state.error && !state.errorKey;
 
   useEffect(() => {
-    if (succeeded) formRef.current?.reset();
-  }, [succeeded, state]);
+    // See create-project-form.tsx: keyed on `ok` so the form does not clear
+    // itself on mount, before anything has been submitted.
+    if (state.ok) formRef.current?.reset();
+  }, [state]);
 
   const message = state.errorKey
     ? ['required', 'tooLong'].includes(state.errorKey)

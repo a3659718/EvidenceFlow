@@ -12,7 +12,7 @@
 | 2 | 後端 | Next.js Route Handlers（App Router）+ Supabase | 單一部署、型別共用；Supabase 提供 Auth/PG/Storage/pgvector 一站式 |
 | 3 | 資料存取 | **一律經由伺服器端**，前端不直接用 anon key 讀業務資料 | 權限判斷集中，解鎖狀態無法由前端偽造 |
 | 4 | RLS | 仍然全表啟用 | 縱深防禦：即使 API 有漏洞，DB 仍拒絕越權 |
-| 5 | 解鎖機制 | DB unlock session + httpOnly cookie | 可撤銷、可稽核、可閒置過期，優於純 JWT |
+| 5 | 解鎖機制 | DB unlock session + httpOnly cookie，**兩者缺一不可** | 可撤銷、可稽核、可閒置過期，優於純 JWT。Cookie 是憑證、資料列是紀錄：少了資料列就無法撤銷，少了 Cookie 則「清除 Cookie」與「立即鎖定」都形同虛設（見 ADR 5 補充） |
 | 6 | 向量檢索 | pgvector（同一 DB，受同一 RLS 保護） | 避免外部向量庫繞過資料隔離 |
 | 7 | 非同步處理 | Phase 2：DB job queue + Vercel Background Function；Phase 4+：Python FastAPI worker | 先以最小基礎設施交付，OCR/Whisper 再外掛 |
 | 8 | AI 抽象 | `AIProvider` interface + adapter | 不與任何 Provider 綁死；Mode C 可換 Ollama |
@@ -20,6 +20,14 @@
 | 10 | 圖譜 | Cytoscape.js | 支援大圖、佈局演算法、最短路徑；React Flow 偏向編輯器 |
 | 11 | 資料驅動 | **可抽換的 data driver**：`local`（PGlite，行程內 PostgreSQL）／`supabase` | 同一套 migration 與 RLS 在本機就能執行，開發與測試不需要 Docker 或雲端帳號；Mode C 自架也用得上 |
 | 12 | 認證與授權分離 | 身分來源（`src/server/auth/identity.ts`）與授權（guards + RLS）各自獨立 | 認證在等 Supabase 專案時，授權已可完整實作並驗證；M2b 只需替換身分來源，guards 與政策不動 |
+
+### ADR 5 補充：為什麼 Cookie 必須被檢查
+
+M2a 的 `app.is_project_unlocked()` 只問「資料庫裡有沒有這位使用者對這個專案的有效 session」。這讓解鎖 Cookie 變成裝飾品——清掉它，專案照樣開著——而且「立即鎖定」只有在它同時刪掉資料列時才有效果。
+
+M4（migration `0015`）把這一點修正為：伺服器把請求帶來的 Cookie 原始值放進交易層級的 `app.unlock_tokens`，SQL 端雜湊後必須對上 `project_unlock_sessions.token_hash`。雜湊刻意放在資料庫端，讓儲存的 `token_hash` 是驗證值而非憑證（與密碼雜湊同理）。
+
+Token 的收集放在 `withUser()` 內，而不是由每個呼叫端傳入。理由是失敗模式：忘記傳入不會報錯，只會讓鎖定專案「看起來就是鎖著的」，於是 bug 會以「解鎖沒有用」的形式在很久以後才浮現。
 
 ### ADR 11 補充：本機驅動的界線
 
@@ -158,8 +166,8 @@ sequenceDiagram
     G->>DB: auth.getUser()
     RH->>G: requireProjectMember(projectId, minRole)
     G->>DB: select from project_members
-    RH->>G: requireUnlocked(projectId)
-    G->>DB: select from project_unlock_sessions (valid, not expired, not revoked)
+    RH->>G: requireProjectMember() → app.is_project_unlocked(projectId)
+    G->>DB: session valid, not revoked, within TTL and idle window, token presented
     G->>DB: update last_active_at (sliding idle timeout)
     RH->>DB: business query (executed as the user's JWT → RLS also applies)
     RH->>DB: insert audit_logs
@@ -170,12 +178,15 @@ sequenceDiagram
 
 ```ts
 // src/server/guards/index.ts
-requireUser(): Promise<AuthedUser>                       // 401
-requireWorkspaceMember(wsId, min: Role): Promise<Ctx>    // 403
-requireProjectMember(projectId, min: Role): Promise<Ctx> // 403 / 404(混淆存在性)
-requireUnlocked(projectId): Promise<Ctx>                 // 423 Locked
-requireQuota(wsId, kind): Promise<void>                  // 402 / 429
+requireUser(): Promise<Identity>                         // 401
+requireWorkspaceMember(wsId, min: Role): Promise<Identity>// 404(混淆存在性)
+requireProjectMember(projectId): Promise<ProjectAccess>   // 404(混淆存在性)
+requireUnlocked(projectId): Promise<ProjectAccess>        // 423 Locked
+requireProjectWriter(projectId): Promise<ProjectAccess>   // 403
+requireQuota(wsId, kind): Promise<void>                   // 402 / 429（未實作）
 ```
+
+`requireProjectMember()` 同時回傳 `isLocked` 與 `unlocked`，並在專案已鎖定且本次請求持有有效解鎖時順手更新 `last_active_at`。這個更新放在成員檢查而非 `requireUnlocked()`：專案詳情頁本身就是自行判斷 `unlocked` 再分支，若只在 `requireUnlocked()` 更新，使用者一邊在用、閒置視窗卻一邊關上。
 
 - 找不到資源與無權限一律回 `404`，避免以回應碼枚舉他人資料的存在。
 - 鎖定專案回 `423 Locked`，前端據此開啟解鎖對話框。

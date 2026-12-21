@@ -155,6 +155,7 @@ npx supabase db push
 | `EF_LOCAL_USER_EMAIL` | **僅伺服器** | 本機身分替身，**不是帳號**（K9） |
 | `EF_LOCAL_USER_NAME` | **僅伺服器** | 本機身分的顯示名稱 |
 | `EF_LOCAL_SEED` | **僅伺服器** | 空資料庫首次啟動時是否載入虛構範例案件 |
+| `EF_AUDIT_IP_SALT` | **僅伺服器** | 選填（≥ 16 字元）。審計日誌 `ip_hash` 的鹽。**未設定時完全不記錄來源位址**：未加鹽的 IP 雜湊幾秒就能還原，等於把個資以「看起來有保護」的形式存下來 |
 | `NEXT_PUBLIC_APP_MODE` | 前端 | `cloud` \| `demo` \| `selfhost` |
 | `NEXT_PUBLIC_SITE_URL` | 前端 | 例 `https://app.evidenceflow.io` |
 | `NEXT_PUBLIC_SUPABASE_URL` | 前端 | Supabase Project URL |

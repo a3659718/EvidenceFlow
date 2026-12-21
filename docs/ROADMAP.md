@@ -47,6 +47,7 @@
 - PGlite 測試環境：套用真實 migration 後以 `authenticated` 角色直接查資料庫
 - **DoD 達成**：`npm run test:security` 通過，涵蓋租戶隔離、專案鎖定、檢索外洩、seed 正確性
 - M3 追加 `0014`：修正 `insert ... returning` 被 SELECT policy 拒絕（PostgREST 一律加 RETURNING，雲端同樣受影響）
+- M4 追加 `0015`：`app.is_project_unlocked()` 改為同時檢查請求送出的解鎖 token 與閒置時間；新增 `app.presented_unlock_tokens()`、`app.revoke_unlock_sessions()` 與 `projects_lock_requires_password` trigger
 
 **M2b — 認證流程 ⬜ 需要 Supabase 專案**
 - Supabase Auth：註冊／登入／登出／Email 驗證／忘記密碼
@@ -61,10 +62,14 @@
 - **DoD 達成**：15 項 integration + 13 項 e2e 通過；統計數字直接來自 SQL；鎖定專案不顯示統計
 - **未完成**：Workspace 切換 UI、Project 封存／刪除、Global Dashboard（待 M5 的工作區外殼一併處理）；認證仍為本機替身（K9）
 
-### M4 — Project Password Lock（約 1 週）
-- Argon2id 設定／修改／移除、unlock API、unlock cookie、閒置自動鎖、手動鎖、rate limit、audit log
-- 鎖定時清除前端快取
-- **DoD**：`project-lock.spec.ts`、`unlock-bruteforce.spec.ts` 通過；鎖定專案的所有 API 回 423
+### M4 — Project Password Lock ✅ 已完成
+- Argon2id（`@node-rs/argon2`，m=19456／t=2／p=1）設定／變更／移除，全部需要目前密碼
+- 解鎖 session + `httpOnly`／`SameSite=Strict` 的每專案 Cookie；**Cookie 才是憑證**：migration `0015` 讓 `app.is_project_unlocked()` 要求請求實際送出對應 token
+- 閒置自動鎖（`idle_lock_minutes`，於資料庫判定）、絕對到期（`unlock_ttl_minutes`）、使用者自行「立即鎖定」
+- 嘗試次數限制：per-(user, project)，15 分鐘內 5 次；每次設定／變更／移除／解鎖／失敗／封鎖都寫 `audit_logs`
+- `projects_lock_requires_password` constraint trigger：不存在「鎖定但沒有密碼」的專案
+- **DoD 達成**：128 項 vitest（含 12 項密碼雜湊、14 項鎖定 RLS、12 項鎖定流程整合）與 34 項 e2e 全數通過；移除 token 綁定或閒置檢查會讓 5 項測試失敗（已實際驗證）
+- **未完成**：per-IP 限制、指數退避、失敗通知（K14）；前端閒置倒數（K15）；PIN 形式（schema 已預留 `kind`）；鎖定時清除前端快取（要等 M6 有檔案與快取才有意義）
 
 ### M5 — Multi-tab Workspace Shell（約 1 週）
 - 分頁新增／關閉／固定／排序／恢復、快捷鍵、左右分割、IndexedDB + `workspace_tabs` 同步

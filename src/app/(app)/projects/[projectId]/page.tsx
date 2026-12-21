@@ -1,9 +1,10 @@
-import { Lock } from 'lucide-react';
+import { Lock, LockOpen } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
 import { CreateCaseForm } from './create-case-form';
 import { EvidenceTable } from './evidence-table';
+import { UnlockForm } from './unlock-form';
 
 import { orNotFound } from '@/server/not-found';
 import { getProjectDetailView } from '@/server/services/projects';
@@ -25,13 +26,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ProjectPage({ params }: PageProps) {
   const { projectId } = await params;
 
-  const [t, tCases, tEvidence, tStatus, tPriority, tLegal] = await Promise.all([
+  const [t, tCases, tEvidence, tStatus, tPriority, tLegal, tLock] = await Promise.all([
     getTranslations('projects'),
     getTranslations('cases'),
     getTranslations('evidence'),
     getTranslations('caseStatus'),
     getTranslations('priority'),
     getTranslations('legal'),
+    getTranslations('lock'),
   ]);
 
   const view = await orNotFound(getProjectDetailView(projectId));
@@ -39,11 +41,24 @@ export default async function ProjectPage({ params }: PageProps) {
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="text-xl font-semibold text-text">{project.name}</h1>
-        {project.description ? (
-          <p className="mt-1 max-w-2xl text-sm text-text-muted">{project.description}</p>
-        ) : null}
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-text">{project.name}</h1>
+          {project.description ? (
+            <p className="mt-1 max-w-2xl text-sm text-text-muted">{project.description}</p>
+          ) : null}
+        </div>
+        <Link
+          href={`/projects/${project.id}/security`}
+          className="flex items-center gap-1.5 text-xs text-text-muted underline-offset-4 hover:underline"
+        >
+          {project.isLocked ? (
+            <Lock aria-hidden className="size-3.5 text-warning" />
+          ) : (
+            <LockOpen aria-hidden className="size-3.5" />
+          )}
+          {tLock('settingsLink')}
+        </Link>
       </header>
 
       {view.state === 'locked' ? (
@@ -55,7 +70,7 @@ export default async function ProjectPage({ params }: PageProps) {
             </div>
             <p className="text-sm text-text-muted">{t('lockedBody')}</p>
             <p className="text-xs text-text-muted">{tLegal('lockDisclaimer')}</p>
-            <NotImplemented milestone="M4">{t('lockedBody')}</NotImplemented>
+            <UnlockForm projectId={project.id} />
           </CardBody>
         </Card>
       ) : (

@@ -2,6 +2,7 @@ import 'server-only';
 
 import { serverEnv } from '@/server/env';
 import { getLocalDatabase } from '@/server/db/local-database';
+import { readUnlockTokens } from '@/server/security/unlock-cookie';
 
 /**
  * Database access.
@@ -42,6 +43,24 @@ function sessionFor(run: DbSession['query']): DbSession {
   };
 }
 
+/**
+ * The unlock tokens this request presents, read from its cookies.
+ *
+ * Collected here rather than passed down from each call site, because a call
+ * site that forgot would not fail — a locked project would simply look locked,
+ * and the bug would surface as "unlocking does not work" long after the code
+ * that caused it. Outside a request (the bootstrap, the seed, a test calling a
+ * service directly) there are no cookies and nothing is presented, which is the
+ * safe direction to fail in.
+ */
+async function presentedUnlockTokens(): Promise<string[]> {
+  try {
+    return await readUnlockTokens();
+  } catch {
+    return [];
+  }
+}
+
 function assertLocalDriver(): void {
   if (serverEnv().EF_DATA_DRIVER !== 'local') {
     throw new Error(
@@ -62,12 +81,20 @@ export async function withUser<T>(
   assertLocalDriver();
   const { db } = await getLocalDatabase();
 
+  const unlockTokens = await presentedUnlockTokens();
+
   return serialize(async () => {
     await db.exec('begin');
     try {
       await db.query('select set_config($1, $2, true)', [
         'request.jwt.claims',
         JSON.stringify({ sub: userId, role: 'authenticated' }),
+      ]);
+      // Read back by app.presented_unlock_tokens(); `true` scopes it to this
+      // transaction, so it cannot leak into the next request's queries.
+      await db.query('select set_config($1, $2, true)', [
+        'app.unlock_tokens',
+        unlockTokens.join(','),
       ]);
       await db.exec('set local role authenticated');
 
@@ -98,4 +125,31 @@ export async function withService<T>(fn: (db: DbSession) => Promise<T>): Promise
   return serialize(() =>
     fn(sessionFor(async (sql, params = []) => (await db.query(sql, params)).rows as never)),
   );
+}
+
+/**
+ * A service-role transaction, for the few writes that must land together — a
+ * password hash and the is_locked flag it makes valid, for instance. Without
+ * one, a failure between the two statements leaves a project either locked with
+ * no way in or unlocked with a live credential nobody is tracking.
+ */
+export async function withServiceTransaction<T>(
+  fn: (db: DbSession) => Promise<T>,
+): Promise<T> {
+  assertLocalDriver();
+  const { db } = await getLocalDatabase();
+
+  return serialize(async () => {
+    await db.exec('begin');
+    try {
+      const result = await fn(
+        sessionFor(async (sql, params = []) => (await db.query(sql, params)).rows as never),
+      );
+      await db.exec('commit');
+      return result;
+    } catch (error) {
+      await db.exec('rollback');
+      throw error;
+    }
+  });
 }

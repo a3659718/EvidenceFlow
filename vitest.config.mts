@@ -32,7 +32,14 @@ export default defineConfig({
         },
       },
       {
-        resolve: { alias },
+        resolve: {
+          alias: {
+            ...alias,
+            // The server suites run outside a request, where next/headers
+            // throws. See tests/stubs/next-headers.ts.
+            'next/headers': path.resolve(dirname, 'tests/stubs/next-headers.ts'),
+          },
+        },
         test: {
           name: 'server',
           environment: 'node',

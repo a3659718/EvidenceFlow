@@ -1,6 +1,6 @@
 # EvidenceFlow — Acceptance Criteria
 
-版本：0.3（M3）／最後更新：2026-12-21
+版本：0.4（M4）／最後更新：2026-12-22
 
 每項驗收條件均以 **可執行測試** 或 **可重現的操作步驟** 定義。「看起來有畫面」不算通過。
 
@@ -13,7 +13,7 @@
 | 1 | 使用者註冊及登入 | 新 Email 註冊 → 收驗證信 → 驗證 → 登入成功；未驗證帳號無法上傳 | `e2e/auth.spec.ts` | M2 |
 | 2 | 建立 Workspace | 註冊後自動有 Personal Workspace；可再建立並切換 | `integration/server-stack.test.ts`（自動建立 ✅）／切換 UI 待 M5 | M3 / M5 |
 | 3 | 建立至少三個獨立 Project | 建立 3 個專案，彼此資料互不可見 | `e2e/projects.spec.ts` + `security/project-create.test.ts` ✅ | M3 |
-| 4 | 為不同 Project 設定不同密碼 | 3 個專案設 3 組不同密碼；A 的密碼無法解鎖 B | `security/project-lock.test.ts` | M4 |
+| 4 | 為不同 Project 設定不同密碼 | 3 個專案設 3 組不同密碼；A 的密碼無法解鎖 B | `integration/server-stack.test.ts` ✅、`e2e/project-lock.spec.ts` ✅（每專案一個 Cookie，彼此無權限） | M4 |
 | 5 | 建立多個 Case | 單一專案內建立 ≥ 3 個案件，含自訂案件類型 | `e2e/projects.spec.ts` ✅（自訂類型與管轄皆為自由輸入） | M3 |
 | 6 | 批次上傳多份 PDF | 一次拖入 20 份 PDF，全部完成；重複檔被標記且不重複儲存 | `e2e/upload.spec.ts` | M6 |
 | 7 | 自動建立 Evidence ID | 連續上傳編號不重複、不跳號；併發上傳 10 檔仍唯一 | `integration/numbering.spec.ts` | M6 |
@@ -42,25 +42,28 @@
 | S1 | User A 無法存取 User B 的任何資料（含 workspace／project／case／evidence／chunk／embedding） | `security/tenant-isolation.test.ts` |
 | S2 | Project A 的成員無法未經授權讀取 Project B | `security/tenant-isolation.test.ts` |
 | S3 | 鎖定專案無法透過任何 API 取得內容（含下載、搜尋、AI、匯出） | `security/project-lock.test.ts` |
+| S3b | 解鎖必須同時持有資料庫 session **與** 對應的 Cookie；閒置超過 `idle_lock_minutes` 即失效 | `security/project-lock.test.ts`、`e2e/project-lock.spec.ts` |
 | S4 | 修改 URL 或 request body 中的 id 無法繞過權限 | `security/tenant-isolation.test.ts` |
 | S5 | 過期或跨租戶的 signed URL 無法使用；匿名存取 private bucket 回 403 | `security/signed-url.spec.ts` |
 | S6 | 未授權文件不出現在全文／語意搜尋與 AI context 中 | `security/search-leakage.test.ts` |
-| S7 | 解鎖暴力破解受 rate limit 與帳號鎖定保護 | `security/unlock-bruteforce.spec.ts` |
+| S7 | 解鎖暴力破解受 rate limit 與帳號鎖定保護 | `integration/server-stack.test.ts`（per-user 限制）；per-IP 限制待實作 |
 | S8 | 惡意文件中的指令無法改變 AI 行為或資料範圍 | `security/prompt-injection.spec.ts` |
 | S9 | 偽裝副檔名／超大檔／非白名單型別被拒 | `security/upload-validation.spec.ts` |
 | S10 | 文件內容、密碼、token 不出現在任何 log | `security/log-redaction.spec.ts` |
 | S11 | Demo bundle 不含任何 secret 或真實 endpoint | CI `scripts/check-demo-bundle.mjs` |
 | S12 | repo 中無任何真實證據檔案或金鑰 | CI `gitleaks` + pre-commit hook |
 
-**目前狀態（M3）**
+**目前狀態（M4）**
 
 | 條件 | 狀態 | 說明 |
 |---|---|---|
 | S1、S2、S4 | ✅ 已通過 | 以 PGlite 套用真實 migration，再以 `authenticated` 角色直接查資料庫驗證 |
-| S3 | ✅ 已通過（資料庫層） | API 層的 423 回應待 M2b／M4；但鎖定專案在資料庫層已讀不到內容 |
+| S3、S3b | ✅ 已通過 | 資料庫層與完整使用者流程皆已驗證；`AppError('PROJECT_LOCKED')` 對應 HTTP 423 |
 | S6 | ✅ 已通過（資料庫層） | 兩個檢索函式皆驗證；AI context 組裝待 M9 |
+| S7 | ✅ 部分 | per-(user, project) 限制已實作並測試（15 分鐘 5 次）。per-IP 限制、指數退避與通知未實作（K14） |
 | S11、S12 | ✅ 部分 | `npm run check:secrets` 已在 CI 與 pre-commit 執行；demo bundle 檢查待 M16 |
-| S5、S7、S8、S9、S10 | ⬜ 未開始 | 分別需要 Storage（M6）、API rate limit（M4）、AI 層（M9–M10）、上傳驗證（M6）、log 中介層（M2b） |
+| S10 | ✅ 部分 | 已驗證密碼與 token 不進入 `audit_logs`；全面的 log 中介層待 M2b |
+| S5、S8、S9 | ⬜ 未開始 | 分別需要 Storage（M6）、AI 層（M9–M10）、上傳驗證（M6） |
 
 **M3 追加的驗證**
 
@@ -74,7 +77,26 @@
 | 只知年份的日期不補成完整日期 | ✅ | `integration/server-stack.test.ts`、`e2e/projects.spec.ts` |
 | 認證 | ⬜ | 本機替身，非登入（K9）。M2b 需要 Supabase 專案 |
 
-> 測試本身的有效性已驗證：把 `evidence_select` policy 改成 `using (true)` 後，S1 的測試確實失敗。
+**M4 追加的驗證**
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| 密碼以 Argon2id 儲存，參數符合 OWASP | ✅ | `security/password-hashing.test.ts` 斷言 `$argon2id$v=19$m=19456,t=2,p=1$` 字首，不只檢查形狀 |
+| 相同密碼兩次雜湊結果不同（有 salt） | ✅ | `security/password-hashing.test.ts` |
+| 損毀的雜湊值讀作「密碼錯誤」而非通過或例外 | ✅ | `security/password-hashing.test.ts` |
+| 解鎖 token 只存 SHA-256，且儲存值無法用來解鎖 | ✅ | `security/project-lock.test.ts`（以儲存的 hash 當 token 仍打不開） |
+| 清除 Cookie 後鎖定專案立即關閉 | ✅ | `e2e/project-lock.spec.ts` |
+| Cookie 為 `httpOnly` 且 `SameSite=Strict` | ✅ | `e2e/project-lock.spec.ts` |
+| 閒置超過 `idle_lock_minutes` 即失效，活動後恢復 | ✅ | `security/project-lock.test.ts` |
+| 變更密碼會撤銷所有既有解鎖 | ✅ | `integration/server-stack.test.ts`（檢查 `revoke_reason`） |
+| 無法把專案標記為「鎖定但沒有密碼」 | ✅ | `security/project-lock.test.ts` |
+| 失敗 5 次後連正確密碼也被拒 | ✅ | `integration/server-stack.test.ts` |
+| 嘗試過的密碼不進入 `audit_logs` | ✅ | `integration/server-stack.test.ts` |
+| 介面明說此鎖不是加密 | ✅ | `e2e/project-lock.spec.ts` |
+
+> 測試本身的有效性已驗證兩次：
+> 1. 把 `evidence_select` policy 改成 `using (true)` 後，S1 的測試確實失敗。
+> 2. 從 migration `0015` 拿掉 token 綁定與閒置檢查後，5 項鎖定測試確實失敗（`stays locked when the request presents no token`、`...wrong token`、`...stored hash in place of the token`、`ignores a session left idle past idle_lock_minutes`、`closes the project once the cookie is gone`）。
 
 ---
 

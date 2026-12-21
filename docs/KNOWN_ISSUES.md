@@ -1,6 +1,6 @@
 # EvidenceFlow — Known Issues & Open Questions
 
-最後更新：2026-12-21（M3）
+最後更新：2026-12-22（M4）
 
 ---
 
@@ -8,17 +8,20 @@
 
 | # | 項目 | 說明 |
 |---|---|---|
-| K1 | 尚無證據檔案與 AI | 已可建立專案與案件、瀏覽證據清單，資料全部來自真實查詢。但**檔案上傳、PDF 檢視、OCR 與 AI 分析皆未實作**（M6 以後）；證據資料列目前只有詮釋資料，介面上以「尚未有檔案」標示。 |
+| K1 | 尚無證據檔案與 AI | 已可建立專案與案件、瀏覽證據清單、設定專案密碼鎖，資料全部來自真實查詢。但**檔案上傳、PDF 檢視、OCR 與 AI 分析皆未實作**（M6 以後）；證據資料列目前只有詮釋資料，介面上以「尚未有檔案」標示。 |
 | K2 | 本機缺少工具 | 此機器未安裝 Docker Desktop、Supabase CLI、GitHub CLI。目前以 PGlite（行程內 PostgreSQL）執行本機資料庫，因此開發與測試**不需要** Docker 或 Supabase CLI；推上雲端（M2b）才需要。 |
 | K3 | 倉庫尚未連到 GitHub | `EvidenceFlow/` 已在 M1 初始化為獨立 git repo（不再與 `Desktop\Project` 下的 `LendOnCounter.py` 等無關檔案共用版本歷史），但尚未建立 GitHub remote。CI workflow 要推上 GitHub 後才會實際執行。 |
 | K4 | 授權條款未定 | `LICENSE` 尚未建立；公開 repo 前須決定（影響商業化模式）。 |
 | K5 | `next dev` 的 HMR WebSocket 與 Playwright 自帶瀏覽器不相容 | 在此環境（Windows + Node 26 + Next 16 Turbopack）中，Playwright 自帶的 Chromium headless shell 無法完成 `ws://localhost:3000/_next/hmr` 的 handshake；HMR 連線失敗會導致該瀏覽器中的頁面**不進行 hydration**，所有互動測試都會逾時。正常瀏覽器開啟 `npm run dev` 完全正常（已實測主題與語系切換）。因此 `playwright.config.ts` 一律以 production build（`npm run build && npm run start`）執行 e2e；這同時也讓測試驗證的是實際出貨的產物。 |
-| K6 | 安全測試尚未涵蓋 Auth 與 Storage | `npm run test:security` 已可執行（51 項，以 PGlite 驗證 RLS 政策本身）。但 Supabase Auth 流程、Storage policies 與 signed URL 需要真實 Supabase 專案才能測試，屬於 M2b 與 M6。 |
+| K6 | 安全測試尚未涵蓋 Auth 與 Storage | `npm run test:security` 已可執行（73 項，以 PGlite 驗證 RLS 政策本身與密碼雜湊）。但 Supabase Auth 流程、Storage policies 與 signed URL 需要真實 Supabase 專案才能測試，屬於 M2b 與 M6。 |
 | K8 | M2 尚未完成認證部分 | M2a（資料庫 schema、RLS、seed、測試）已完成且已驗證；M2b（註冊／登入／Email 驗證／忘記密碼）需要 Supabase 專案的 URL 與金鑰才能實作與驗證。 |
 | K9 | **認證是本機替身，不是登入** | 本機驅動以 `EF_LOCAL_USER_EMAIL` 指定的單一身分回應所有請求：沒有註冊、沒有密碼驗證、沒有工作階段 Cookie。**授權（RLS、專案成員、專案鎖）是真的，認證不是。** 每一頁頂端都以警示列說明此事。此設定**絕不可**用於任何需要辨識真實使用者的部署；`EF_DATA_DRIVER=supabase` 目前會直接丟出 `NOT_IMPLEMENTED` 而非退回替身，以避免誤設定導致所有人共用同一身分。 |
-| K10 | 鎖定專案的畫面尚未端對端驗證 | 鎖定狀態在資料庫層與 service 層都有測試（`tests/security/project-lock.test.ts`、`tests/integration/server-stack.test.ts`）。但目前**沒有設定專案密碼的介面**（M4），因此「鎖定畫面」在瀏覽器中尚未實際走過一次。 |
+| ~~K10~~ | ~~鎖定專案的畫面尚未端對端驗證~~ | **已於 M4 解除。** 設定密碼、立即鎖定、輸入錯誤密碼、輸入正確密碼的完整流程已有 e2e 測試（`tests/e2e/project-lock.spec.ts`），並實際在瀏覽器中走過。 |
 | K11 | 本機驅動為單一連線 | PGlite 只有一條連線，`src/server/db/index.ts` 以序列化佇列避免交易交錯。這對單人開發足夠，但不適合多人同時使用；雲端驅動會改用連線池。 |
 | K12 | 本機驅動於建置產物中讀取倉庫檔案 | 本機驅動在執行期讀取 `supabase/migrations/` 與 `supabase/seed.sql`。這對 Mode C（由 checkout 執行）成立，但不適用於 `output: 'standalone'` 的精簡部署。 |
+| K13 | 解鎖 Cookie 使用 `SameSite=Strict` | 從外部連結（信件、通訊軟體）點進專案頁時，瀏覽器不會送出解鎖 Cookie，因此會看到上鎖畫面並需要重新輸入密碼；在站內操作則不受影響。這是刻意的取捨：解鎖是一項權限而非便利設定。若日後判斷此行為造成混淆，改為 `Lax` 的前提是確認所有寫入路徑都受 Origin 檢查保護。 |
+| K14 | 解鎖嘗試次數限制為「每人每專案」，沒有專案層級的總閘門 | 限制以 `audit_logs` 中該使用者在該專案的失敗次數計算（15 分鐘內 5 次）。刻意不做專案層級的總次數限制：那會讓任何一位成員只要故意輸錯，就能把其他成員一起鎖在門外。代價是擁有 N 位成員的專案，每 15 分鐘的嘗試上限是 5N 次——但這需要先取得 N 個工作區帳號，而取得帳號本身已是更高的權限。`project_passwords.locked_until` 保留給管理者手動凍結，程式會遵守但目前不會自行設定。 |
+| K15 | 閒置自動鎖定沒有前端倒數 | 閒置逾時由資料庫在下一次請求時判定，前端不會主動倒數或提示。使用者可能在閒置後點擊時才發現已上鎖。安全設定頁會顯示「閒置到期」時間（UTC），但沒有即時倒數或自動導向。 |
 | K7 | `AGENTS.md` 由 Next.js 自動產生 | `next dev` 會自動寫入／還原此檔案；它屬於工具產物，刻意一併納入版本控制以保持工作區乾淨。 |
 
 ---
@@ -45,6 +48,12 @@
 ## 3. 已知安全限制
 
 見 [SECURITY.md §6](SECURITY.md)。摘要：非端對端加密、第三方 AI 資料外送、第一版無完整防毒掃描、雜湊不等於證據能力、AI 可能誤判、第一版無多區域備援。
+
+M4 補充：
+
+- **專案密碼不是加密。** 已鎖定專案的內容在資料庫中仍是明文，持有 service role 金鑰的人（包含伺服器本身）可以讀取。專案密碼擋的是「在你已登入的裝置前的人」，安全設定頁與 `docs/SECURITY.md §3.2` 都明說這一點。
+- **審計日誌不記錄 IP。** 除非設定 `EF_AUDIT_IP_SALT`，`audit_logs.ip_hash` 一律為 null。IPv4 空間小到可以窮舉，未加鹽的 SHA-256 幾秒就能還原，那等於把個資以「看起來有保護」的形式存下來；寧可不記錄。
+- **解鎖 Session 仍可被服務端讀取。** `project_unlock_sessions` 只存 token 的 SHA-256，且 `token_hash` 欄位不授權給 `authenticated`；但 service role 仍可讀取整張表。
 
 ---
 

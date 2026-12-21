@@ -7,7 +7,7 @@
  * not cover is authentication: the local driver answers with a configured
  * identity (docs/KNOWN_ISSUES.md K9).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 process.env.EF_DATA_DRIVER = 'local';
 process.env.EF_LOCAL_DATA_DIR = 'memory://server-stack';
@@ -21,6 +21,11 @@ const guards = await import('@/server/guards');
 const projectService = await import('@/server/services/projects');
 const caseService = await import('@/server/services/cases');
 const { listEvidence } = await import('@/server/db/repositories/evidence');
+const lockService = await import('@/server/services/project-lock');
+const { unlockCookieName } = await import('@/server/security/unlock-cookie');
+// Imported by path, not as 'next/headers': the vitest alias maps that
+// specifier to this same file, so the application and the test share one jar.
+const { __resetCookies, __getCookie } = await import('../stubs/next-headers');
 
 let localUserId: string;
 /** A second account, used to prove the queries are scoped rather than trusting. */
@@ -140,9 +145,16 @@ describe('project detail', () => {
     const { projects } = await projectService.getProjectListView();
     const projectId = projects[0]!.id;
 
-    await withService((db) =>
-      db.query('update projects set is_locked = true where id = $1', [projectId]),
-    );
+    // A locked project with no password row is refused by migration 0015, so
+    // the hash goes in first; this test is about the counts, not the password.
+    await withService(async (db) => {
+      await db.query(
+        `insert into project_passwords (project_id, password_hash, set_by)
+         values ($1, 'not-a-real-hash:counts-fixture', $2)`,
+        [projectId, localUserId],
+      );
+      await db.query('update projects set is_locked = true where id = $1', [projectId]);
+    });
 
     try {
       const view = await projectService.getProjectDetailView(projectId);
@@ -156,10 +168,249 @@ describe('project detail', () => {
       const leaked = await listEvidence(localUserId, projectId);
       expect(leaked).toEqual([]);
     } finally {
-      await withService((db) =>
-        db.query('update projects set is_locked = false where id = $1', [projectId]),
-      );
+      await withService(async (db) => {
+        await db.query('update projects set is_locked = false where id = $1', [projectId]);
+        await db.query('delete from project_passwords where project_id = $1', [projectId]);
+      });
     }
+  });
+});
+
+/**
+ * The project lock, driven through the service the UI calls.
+ *
+ * next/headers is stubbed with a real cookie jar here, so these exercise the
+ * whole mechanism: the service issues a cookie, the next query presents it, and
+ * the database decides. A test that stopped at "the service returned" would not
+ * notice the cookie never being used (docs/ACCEPTANCE_CRITERIA.md S3).
+ */
+describe('project lock', () => {
+  const PASSWORD = 'a settlement in three parts';
+  let projectId: string;
+
+  beforeAll(async () => {
+    const { workspaces } = await projectService.getProjectListView();
+    projectId = await projectService.createProjectForUser({
+      workspaceId: workspaces[0]!.id,
+      name: `Lock Project ${Date.now()}`,
+    });
+
+    await caseService.createCaseInProject({ projectId, name: 'Locked case' });
+  });
+
+  beforeEach(() => {
+    __resetCookies();
+  });
+
+  afterAll(async () => {
+    await withService(async (db) => {
+      await db.query('update projects set is_locked = false where id = $1', [projectId]);
+      await db.query('delete from project_passwords where project_id = $1', [projectId]);
+    });
+    __resetCookies();
+  });
+
+  it('starts unlocked, with no password', async () => {
+    const state = await lockService.getProjectLockState(projectId);
+
+    expect(state.isLocked).toBe(false);
+    expect(state.unlocked).toBe(true);
+    expect(state.canManage).toBe(true);
+  });
+
+  it('rejects a password shorter than the policy allows', async () => {
+    await expect(
+      lockService.setProjectPassword(projectId, { password: 'short', confirm: 'short' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED', message: 'passwordTooShort' });
+
+    const state = await lockService.getProjectLockState(projectId);
+    expect(state.isLocked).toBe(false);
+  });
+
+  it('rejects a confirmation that does not match', async () => {
+    await expect(
+      lockService.setProjectPassword(projectId, {
+        password: PASSWORD,
+        confirm: `${PASSWORD}!`,
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED', message: 'passwordMismatch' });
+  });
+
+  it('locks the project and leaves the owner holding a cookie', async () => {
+    await lockService.setProjectPassword(projectId, {
+      password: PASSWORD,
+      confirm: PASSWORD,
+    });
+
+    expect(__getCookie(unlockCookieName(projectId))).toBeTruthy();
+
+    const state = await lockService.getProjectLockState(projectId);
+    expect(state.isLocked).toBe(true);
+    expect(state.unlocked).toBe(true);
+    expect(state.expiresAt).not.toBeNull();
+  });
+
+  it('stores an Argon2id hash, never the password', async () => {
+    const stored = await withService((db) =>
+      db.query<{ password_hash: string }>(
+        'select password_hash from project_passwords where project_id = $1',
+        [projectId],
+      ),
+    );
+
+    const hash = stored[0]!.password_hash;
+    expect(hash.startsWith('$argon2id$v=19$m=19456,t=2,p=1$')).toBe(true);
+    expect(hash).not.toContain(PASSWORD);
+  });
+
+  it('closes the project once the cookie is gone', async () => {
+    // A fresh browser, no cookie: the project itself is still listed, its
+    // contents are not.
+    const view = await projectService.getProjectDetailView(projectId);
+    expect(view.state).toBe('locked');
+
+    await expect(guards.requireUnlocked(projectId)).rejects.toMatchObject({
+      code: 'PROJECT_LOCKED',
+    });
+  });
+
+  it('refuses the wrong password and records the attempt', async () => {
+    await expect(
+      lockService.unlockProject(projectId, { password: 'not the password' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED', message: 'passwordWrong' });
+
+    expect(__getCookie(unlockCookieName(projectId))).toBeUndefined();
+
+    const logged = await withService((db) =>
+      db.query<{ action: string; meta: Record<string, unknown> }>(
+        `select action, meta from audit_logs
+          where project_id = $1 and action = 'project.unlock_failed'`,
+        [projectId],
+      ),
+    );
+
+    expect(logged.length).toBeGreaterThan(0);
+    // The attempted password must not be anywhere in the trail.
+    expect(JSON.stringify(logged)).not.toContain('not the password');
+  });
+
+  it('accepts the right password and opens the contents again', async () => {
+    await lockService.unlockProject(projectId, { password: PASSWORD });
+
+    const view = await projectService.getProjectDetailView(projectId);
+    expect(view.state).toBe('open');
+    if (view.state !== 'open') return;
+    expect(view.cases.length).toBeGreaterThan(0);
+  });
+
+  it('stops answering after five failed attempts by the same user', async () => {
+    await withService((db) =>
+      db.query(
+        `delete from audit_logs
+          where project_id = $1 and action in ('project.unlock_failed', 'project.unlock_blocked')`,
+        [projectId],
+      ),
+    );
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(
+        lockService.unlockProject(projectId, { password: `wrong ${attempt}` }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    }
+
+    // The sixth is refused without the password even being checked, and the
+    // right password is refused too — otherwise the limit would only slow down
+    // an attacker who was already wrong.
+    await expect(
+      lockService.unlockProject(projectId, { password: PASSWORD }),
+    ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+
+    const blocked = await withService((db) =>
+      db.query(
+        `select 1 from audit_logs
+          where project_id = $1 and action = 'project.unlock_blocked'`,
+        [projectId],
+      ),
+    );
+    expect(blocked.length).toBeGreaterThan(0);
+
+    await withService((db) =>
+      db.query(
+        `delete from audit_logs
+          where project_id = $1 and action in ('project.unlock_failed', 'project.unlock_blocked')`,
+        [projectId],
+      ),
+    );
+  });
+
+  it('locks again on request and clears the cookie', async () => {
+    await lockService.unlockProject(projectId, { password: PASSWORD });
+    expect(__getCookie(unlockCookieName(projectId))).toBeTruthy();
+
+    await lockService.lockProjectNow(projectId);
+
+    expect(__getCookie(unlockCookieName(projectId))).toBeUndefined();
+    const view = await projectService.getProjectDetailView(projectId);
+    expect(view.state).toBe('locked');
+  });
+
+  it('ends every other unlock when the password changes', async () => {
+    await lockService.unlockProject(projectId, { password: PASSWORD });
+
+    const before = await withService((db) =>
+      db.query<{ id: string }>(
+        'select id from project_unlock_sessions where project_id = $1 and revoked_at is null',
+        [projectId],
+      ),
+    );
+    expect(before.length).toBeGreaterThan(0);
+
+    await lockService.changeProjectPassword(projectId, {
+      currentPassword: PASSWORD,
+      password: 'a different long passphrase',
+      confirm: 'a different long passphrase',
+    });
+
+    const revoked = await withService((db) =>
+      db.query<{ revoke_reason: string }>(
+        `select revoke_reason from project_unlock_sessions
+          where project_id = $1 and id = any($2::uuid[])`,
+        [projectId, before.map((row) => row.id)],
+      ),
+    );
+    expect(revoked.every((row) => row.revoke_reason === 'password_changed')).toBe(true);
+
+    // The old password no longer works; the new one does.
+    __resetCookies();
+    await expect(
+      lockService.unlockProject(projectId, { password: PASSWORD }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    await lockService.unlockProject(projectId, { password: 'a different long passphrase' });
+    expect(__getCookie(unlockCookieName(projectId))).toBeTruthy();
+  });
+
+  it('removes the password only with the current one', async () => {
+    await lockService.unlockProject(projectId, { password: 'a different long passphrase' });
+
+    await expect(
+      lockService.removeProjectPassword(projectId, { currentPassword: 'guess' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    await lockService.removeProjectPassword(projectId, {
+      currentPassword: 'a different long passphrase',
+    });
+
+    const state = await lockService.getProjectLockState(projectId);
+    expect(state.isLocked).toBe(false);
+    expect(await lockService.getProjectLockState(projectId)).toMatchObject({
+      unlocked: true,
+    });
+
+    const rows = await withService((db) =>
+      db.query('select 1 from project_passwords where project_id = $1', [projectId]),
+    );
+    expect(rows).toEqual([]);
   });
 });
 
