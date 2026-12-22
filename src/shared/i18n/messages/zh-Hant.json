@@ -16,17 +16,20 @@
   },
   "home": {
     "statusHeading": "目前開發狀態",
-    "phase": "Phase 1 · M3 — 專案／案件／證據管理",
-    "phaseNote": "資料層與權限層已完成：真實的 PostgreSQL schema、每張表的 RLS 政策、以及在資料庫層強制的專案鎖。本機以行程內 PostgreSQL（PGlite）執行真正的 migration，因此不需要雲端帳號也能操作完整流程。",
+    "phase": "Phase 1 · M5 — 多分頁工作區（Phase 1 結束）",
+    "phaseNote": "資料層、權限層與工作區外殼已完成：真實的 PostgreSQL schema、每張表的 RLS 政策、在資料庫層強制的專案密碼鎖，以及分頁式專案工作區。本機以行程內 PostgreSQL（PGlite）執行真正的 migration，因此不需要雲端帳號也能操作完整流程。",
     "worksNowHeading": "現在已可運作",
     "worksNow": {
       "i18n": "繁體中文與英文切換，選擇會保存於 cookie 並在重新整理後維持",
       "theme": "淺色／深色／跟隨系統主題切換，選擇會保存於 localStorage",
       "tokens": "設計 tokens 與無障礙 focus ring",
       "tooling": "TypeScript strict、ESLint 模組邊界規則、Vitest、Playwright、GitHub Actions CI",
-      "db": "40 張表、14 個 migration，本機以 PGlite 執行真實 schema",
+      "db": "40 張表、16 個 migration，本機以 PGlite 執行真實 schema",
       "rls": "每張表皆啟用 RLS；租戶隔離與專案鎖由資料庫強制，並有測試驗證",
-      "projects": "建立專案與案件、瀏覽證據清單，資料與統計皆來自實際查詢"
+      "projects": "建立專案與案件、瀏覽證據清單，資料與統計皆來自實際查詢",
+      "lock": "專案密碼鎖（Argon2id）：閒置自動鎖定、立即鎖定、嘗試次數限制，解鎖狀態由資料庫強制",
+      "tabs": "多分頁專案工作區：固定、排序、關閉與還原，配置同步至資料庫",
+      "dashboard": "工作區切換、總覽儀表板、專案封存／回復／軟刪除"
     },
     "notYetHeading": "尚未實作",
     "notYet": {
@@ -34,7 +37,8 @@
       "lock": "專案密碼設定與解鎖流程（M4）",
       "tabs": "多分頁工作區（M5）",
       "evidence": "證據檔案上傳與 PDF 檢視（M6–M7）",
-      "ai": "AI 分析與引用驗證（M9–M11）"
+      "ai": "AI 分析與引用驗證（M9–M11）",
+      "split": "左右分割畫面與分頁捲動位置（待 M7）"
     },
     "docsHeading": "設計文件",
     "docsNote": "完整規格位於倉庫的 docs/ 目錄。",

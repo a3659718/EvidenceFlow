@@ -16,25 +16,29 @@
   },
   "home": {
     "statusHeading": "Current development status",
-    "phase": "Phase 1 · M3 — Projects, cases and evidence",
-    "phaseNote": "The data and authorization layers are done: a real PostgreSQL schema, RLS policies on every table, and the project lock enforced inside the database. Locally it runs an in-process PostgreSQL (PGlite) against the real migrations, so the whole flow works without a cloud account.",
+    "phase": "Phase 1 · M5 — Multi-tab workspace (end of Phase 1)",
+    "phaseNote": "The data layer, the authorization layer and the workspace shell are done: a real PostgreSQL schema, RLS on every table, a project password lock enforced in the database, and a tabbed project workspace. Locally it runs the real migrations against an in-process PostgreSQL (PGlite), so the whole flow works without a cloud account.",
     "worksNowHeading": "Working today",
     "worksNow": {
       "i18n": "Traditional Chinese and English, remembered in a cookie across reloads",
       "theme": "Light / dark / system themes, remembered in localStorage",
       "tokens": "Design tokens and an accessible focus ring",
       "tooling": "TypeScript strict, ESLint module boundaries, Vitest, Playwright, GitHub Actions CI",
-      "db": "40 tables across 14 migrations, run locally on PGlite against the real schema",
+      "db": "40 tables, 16 migrations; locally the real schema runs on PGlite",
       "rls": "RLS on every table; tenant isolation and the project lock enforced by the database and covered by tests",
-      "projects": "Create projects and cases and browse evidence, with every figure read from a real query"
+      "projects": "Create projects and cases, browse evidence; every figure comes from a real query",
+      "lock": "Project password lock (Argon2id): idle auto-lock, lock now, attempt limits, enforced in the database",
+      "tabs": "Multi-tab project workspace: pin, reorder, close and restore, synced to the database",
+      "dashboard": "Workspace switching, dashboard, project archive / restore / soft delete"
     },
     "notYetHeading": "Not implemented yet",
     "notYet": {
-      "auth": "Signup and login (M2b — needs a Supabase project)",
+      "auth": "Account sign-up and sign-in (M2b, needs a Supabase project)",
       "lock": "Setting and entering a project password (M4)",
       "tabs": "Multi-tab workspace (M5)",
-      "evidence": "Evidence upload and the PDF viewer (M6–M7)",
-      "ai": "AI analysis and citation validation (M9–M11)"
+      "evidence": "Evidence file upload and PDF viewing (M6–M7)",
+      "ai": "AI analysis and citation checking (M9–M11)",
+      "split": "Split view and per-tab scroll position (M7)"
     },
     "docsHeading": "Design documents",
     "docsNote": "The full specification lives in the repository's docs/ directory.",

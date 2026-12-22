@@ -7,8 +7,24 @@ import { ThemeToggle } from '@/shared/ui/theme-toggle';
 
 const REPO_DOCS = 'https://github.com/evidenceflow/evidenceflow/blob/main/docs';
 
-const WORKS_NOW = ['db', 'rls', 'projects', 'i18n', 'theme', 'tokens', 'tooling'] as const;
-const NOT_YET = ['auth', 'lock', 'tabs', 'evidence', 'ai'] as const;
+/*
+  This list is the landing page's claim about itself, so it moves with every
+  milestone. A page that still advertises a finished feature as missing — or
+  worse, the reverse — is the first thing a reader will catch us on.
+*/
+const WORKS_NOW = [
+  'db',
+  'rls',
+  'projects',
+  'lock',
+  'tabs',
+  'dashboard',
+  'i18n',
+  'theme',
+  'tokens',
+  'tooling',
+] as const;
+const NOT_YET = ['auth', 'evidence', 'ai', 'split'] as const;
 
 const DOC_LINKS = [
   { key: 'roadmapLink', href: `${REPO_DOCS}/ROADMAP.md` },
