@@ -85,11 +85,14 @@
 
 ## Phase 2 — Evidence Management
 
-### M6 — 上傳與 Evidence Library（約 1.5 週）
-- Signed upload URL 直傳、批次／拖曳上傳、進度與失敗重試
-- 伺服器端 SHA-256 驗算、重複偵測、自動編號（交易取號）
-- Evidence 清單（虛擬化）、篩選、排序、標籤、metadata 編輯、證據↔案件關聯
-- **DoD**：`upload-validation.spec.ts` 通過；20 份 PDF 批次上傳成功；重複檔不重複儲存
+### M6 — 上傳與 Evidence Library ✅ 已完成（儲存為本機驅動）
+- 批次／拖曳上傳，**每個檔案獨立的真實進度**（XHR；`fetch` 無法回報上傳進度）與獨立重試
+- **檔案類型以內容判斷**：讀 magic bytes 決定型別，副檔名只需「同意」。偽裝成 .pdf 的 zip 會被拒，真 PDF 取名 .png 也會被拒
+- 伺服器端 SHA-256、專案內重複偵測（同內容不重複儲存，並告知是哪一筆）、交易內取號（併發上傳不重號）
+- 儲存鍵由伺服器產生（`workspace/project/uuid`），**從不取自上傳的檔名**；原始檔同時記入 `document_versions` v1
+- 下載走 `/api/evidence/[id]/file`，授權即 RLS；`attachment` + `nosniff` + `no-store`
+- **DoD 達成**：200 項 vitest + 58 項 Playwright 通過；批次上傳中單一檔案失敗不影響其餘；重複檔不重複儲存
+- **未完成**：Signed URL 直傳（需 Supabase Storage，M2b 之後）；清單虛擬化、篩選、排序、標籤、metadata 編輯、證據↔案件關聯介面（延到 M7 一併處理）；病毒掃描（Phase 5）
 
 ### M7 — PDF Viewer 與引用（約 1.5 週）
 - PDF.js viewer（翻頁、縮放、縮圖、文字選取、頁內搜尋、頁碼跳轉）

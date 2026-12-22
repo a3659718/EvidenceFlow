@@ -8,14 +8,15 @@ EvidenceFlow — AI Investigation & Evidence Intelligence Platform
 
 ---
 
-## ⚠️ 目前狀態：Phase 1 · M1、M2a、M3、M4、M5 完成（Phase 1 結束）
+## ⚠️ 目前狀態：Phase 1 完成 · Phase 2 · M6 完成
 
-**應用程式骨架 ＋ 完整資料庫與權限層 ＋ 專案／案件／證據管理 ＋ 專案密碼鎖 ＋ 多分頁工作區 ＋ 完整設計文件。**
+**應用程式骨架 ＋ 完整資料庫與權限層 ＋ 專案／案件／證據管理 ＋ 專案密碼鎖 ＋ 多分頁工作區 ＋ 證據檔案上傳 ＋ 完整設計文件。**
 
 - `npm run dev` 之後開啟 `/projects` 即可建立專案與案件、瀏覽範例證據。資料存放於行程內的真實 PostgreSQL（PGlite），**不需要 Docker、Supabase 帳號或任何 API Key**。
 - 畫面上的每一個數字都來自實際查詢；尚未實作的功能以虛線面板標示里程碑，不以假按鈕冒充。
 - 專案可設定密碼鎖（Argon2id）。鎖定後，內容在**資料庫層**就讀不到：解鎖需要同時持有解鎖工作階段與對應的 `httpOnly` Cookie，閒置逾時與「立即鎖定」都是真的。
 - 專案有多分頁工作區：**分頁就是它要開啟的路由**，因此不存在「打開後是佔位內容」的分頁；配置寫入 IndexedDB 並同步到資料庫，換台裝置也還原。
+- 可以上傳證據檔案（PDF／圖片／文字，單檔上限 100 MB）。**檔案類型以內容判斷,不以副檔名為準**；相同內容不重複儲存；檔案寫在 `.evidenceflow/files`,不進版本控制。
 - `npm run test:security` 會套用全部 migration，並以 `authenticated` 角色直接驗證 RLS 政策。
 
 > **認證尚未實作。** 本機驅動以設定檔指定的單一身分回應所有請求：沒有註冊、沒有密碼驗證、沒有工作階段。
@@ -65,8 +66,10 @@ Phase 0 的設計文件：
 ### Phase 2 — Evidence Management
 | 功能 | 狀態 | Milestone |
 |---|---|---|
-| 批次／拖曳上傳、SHA-256、重複偵測、自動編號 | ⬜ | M6 |
-| Evidence Library、Metadata、證據↔案件關聯 | ⬜ | M6 |
+| 批次／拖曳上傳、SHA-256、重複偵測、自動編號 | ✅ | M6 |
+| 檔案型別以 magic bytes 驗證、大小上限、私有儲存 | ✅ | M6 |
+| Signed URL 直傳 | ⬜ | 需 Supabase Storage（M2b 之後） |
+| Evidence Library 篩選／排序／標籤／metadata 編輯、證據↔案件關聯 | ⬜ | M7 |
 | PDF Viewer、高亮註解、引用建立與跳轉 | ⬜ | M7 |
 | 文件處理管線（狀態機、重試、批次） | ⬜ | M8 |
 | 證據清冊匯出 | ⬜ | M8 |

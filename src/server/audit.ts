@@ -26,7 +26,10 @@ export type AuditAction =
   | 'project.locked'
   | 'project.archived'
   | 'project.restored'
-  | 'project.deleted';
+  | 'project.deleted'
+  | 'evidence.uploaded'
+  | 'evidence.duplicate_rejected'
+  | 'evidence.downloaded';
 
 export interface AuditEntry {
   workspaceId?: string | null;

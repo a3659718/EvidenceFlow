@@ -175,7 +175,9 @@
     "processingColumn": "Processing",
     "casesColumn": "Cases",
     "noFile": "No file yet",
-    "noFileHint": "This record holds metadata only; file upload lands in M6."
+    "noFileHint": "This record holds metadata only; file upload lands in M6.",
+    "download": "Download",
+    "sizeColumn": "Size"
   },
   "verification": {
     "verified": "Verified",
@@ -315,5 +317,27 @@
       "ownerOnly": "Only the project owner can do this.",
       "generic": "That did not go through. Try again."
     }
+  },
+  "upload": {
+    "heading": "Upload evidence files",
+    "dropHere": "Drop files here, or choose them",
+    "accepted": "PDF, PNG, JPEG, WebP, TXT and Markdown, up to 100 MB each. The type is decided by the file’s contents, not its extension.",
+    "chooseFiles": "Choose files",
+    "queued": "Queued",
+    "uploading": "Uploading",
+    "retry": "Retry",
+    "duplicate": "Same contents as {number}; not stored twice",
+    "hashNotice": "A SHA-256 is recorded for each upload. It proves the file has not changed since it arrived — not that its contents are true, and not that it is admissible.",
+    "errors": {
+      "emptyFile": "That file is empty.",
+      "fileTooLarge": "That file is over the size limit.",
+      "unsupportedType": "That file type is not supported.",
+      "extensionMismatch": "The extension does not match what the file actually is.",
+      "noExtension": "That filename has no extension.",
+      "noFile": "No file was received.",
+      "network": "The connection dropped. Try again.",
+      "generic": "The upload failed. Try again."
+    },
+    "queueLabel": "Files in this upload"
   }
 }

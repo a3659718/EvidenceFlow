@@ -1,4 +1,4 @@
-import { FileX2 } from 'lucide-react';
+import { Download, FileX2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import type { EvidenceSummary } from '@/shared/types/evidence';
@@ -8,6 +8,24 @@ import {
   ProcessingBadge,
   VerificationBadge,
 } from '@/shared/ui/evidence-status';
+
+/**
+ * Binary units, because that is what a filesystem reports. Rounded to one
+ * decimal: the exact byte count is in the database and helps nobody here.
+ */
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KiB', 'MiB', 'GiB'];
+  let value = bytes / 1024;
+  let unit = 0;
+
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+
+  return `${value.toFixed(1)} ${units[unit]}`;
+}
 
 export function EvidenceTable({ evidence }: { evidence: EvidenceSummary[] }) {
   const t = useTranslations('evidence');
@@ -26,6 +44,7 @@ export function EvidenceTable({ evidence }: { evidence: EvidenceSummary[] }) {
             <th scope="col" className="py-2 pr-4 font-medium">{t('dateColumn')}</th>
             <th scope="col" className="py-2 pr-4 font-medium">{t('verificationColumn')}</th>
             <th scope="col" className="py-2 pr-4 font-medium">{t('processingColumn')}</th>
+            <th scope="col" className="py-2 pr-4 font-medium">{t('sizeColumn')}</th>
             <th scope="col" className="py-2 font-medium">{t('casesColumn')}</th>
           </tr>
         </thead>
@@ -41,12 +60,25 @@ export function EvidenceTable({ evidence }: { evidence: EvidenceSummary[] }) {
                   Evidence rows can exist before a file does. Saying so is the
                   point: a row with no file is not a document you can open.
                 */}
-                {!item.hasFile ? (
+                {item.hasFile ? (
+                  /*
+                    The link carries the evidence id, never the storage key:
+                    the key is a private path and is not selected by any query
+                    that reaches the browser (docs/SECURITY.md T3).
+                  */
+                  <a
+                    href={`/api/evidence/${item.id}/file`}
+                    className="ml-2 inline-flex items-center gap-1 align-middle text-xs text-text-muted underline-offset-4 hover:text-text hover:underline"
+                  >
+                    <Download aria-hidden className="size-3" />
+                    {t('download')}
+                  </a>
+                ) : (
                   <Badge tone="neutral" className="ml-2 align-middle" title={t('noFileHint')}>
                     <FileX2 aria-hidden />
                     {t('noFile')}
                   </Badge>
-                ) : null}
+                )}
               </td>
               <td className="py-2.5 pr-4 font-mono text-xs">
                 <DocumentDate
@@ -59,6 +91,9 @@ export function EvidenceTable({ evidence }: { evidence: EvidenceSummary[] }) {
               </td>
               <td className="py-2.5 pr-4">
                 <ProcessingBadge status={item.processingStatus} />
+              </td>
+              <td className="py-2.5 pr-4 font-mono text-xs text-text-muted">
+                {item.fileSize === null ? '—' : formatBytes(item.fileSize)}
               </td>
               <td className="py-2.5 font-mono text-xs text-text-muted">{item.caseCount}</td>
             </tr>

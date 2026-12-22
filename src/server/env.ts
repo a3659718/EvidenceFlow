@@ -44,6 +44,21 @@ const serverEnvSchema = z.object({
    */
   EF_AUDIT_IP_SALT: z.string().min(16).optional(),
 
+  /**
+   * Where uploaded evidence files are written by the local driver.
+   *
+   * Outside the repository and ignored by git: the one prohibition in the
+   * brief that cannot be undone is committing real evidence to a public
+   * repository (docs/SECURITY.md T15).
+   */
+  EF_LOCAL_FILES_DIR: z.string().min(1).default('.evidenceflow/files'),
+
+  /**
+   * Largest file accepted, in MiB. A limit is not a nicety: without one, a
+   * single request decides how much memory and disk the server spends.
+   */
+  EF_MAX_UPLOAD_MB: z.coerce.number().int().positive().max(2048).default(100),
+
   /** Load the fictional example project on first boot of an empty database. */
   EF_LOCAL_SEED: z
     .enum(['true', 'false'])
@@ -65,6 +80,8 @@ export function serverEnv(): ServerEnv {
     EF_LOCAL_USER_EMAIL: process.env.EF_LOCAL_USER_EMAIL,
     EF_LOCAL_USER_NAME: process.env.EF_LOCAL_USER_NAME,
     EF_LOCAL_SEED: process.env.EF_LOCAL_SEED,
+    EF_LOCAL_FILES_DIR: process.env.EF_LOCAL_FILES_DIR,
+    EF_MAX_UPLOAD_MB: process.env.EF_MAX_UPLOAD_MB,
     EF_AUDIT_IP_SALT: process.env.EF_AUDIT_IP_SALT,
   });
 

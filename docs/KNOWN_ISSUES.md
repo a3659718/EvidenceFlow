@@ -1,6 +1,6 @@
 # EvidenceFlow — Known Issues & Open Questions
 
-最後更新：2026-12-23（M5）
+最後更新：2026-12-23（M6）
 
 ---
 
@@ -8,7 +8,11 @@
 
 | # | 項目 | 說明 |
 |---|---|---|
-| K1 | 尚無證據檔案與 AI | 已可建立專案與案件、瀏覽證據清單、設定專案密碼鎖，資料全部來自真實查詢。但**檔案上傳、PDF 檢視、OCR 與 AI 分析皆未實作**（M6 以後）；證據資料列目前只有詮釋資料，介面上以「尚未有檔案」標示。 |
+| K20 | 本機下載不是 signed URL | `/api/evidence/[id]/file` 每次都經應用程式授權（RLS）。雲端設計的 private bucket + 60 秒 signed URL 需要 Supabase Storage，**驗收條件 S5（過期與跨租戶 signed URL）在本機無法驗證**。 |
+| K21 | 上傳整個檔案讀進記憶體 | 伺服器以 `formData()` 取得整個檔案後才計算雜湊與驗證。100 MB 上限下單一請求的尖峰記憶體約等於檔案大小；多人同時上傳會疊加。串流雜湊與分片上傳留待需要時再做。 |
+| K22 | 沒有病毒掃描 | 型別與結構有驗證，但沒有內容掃描（規格的 Phase 5／Mode C 需求）。PDF 內嵌 JavaScript 的防護要等 M7 的 PDF.js 沙箱。 |
+| K23 | 刪除證據不會刪除檔案 | 目前沒有刪除證據的介面；軟刪除專案也不會清除已上傳的檔案。保留期的清除排程尚未實作（與 K17 同一件事）。 |
+| K1 | 尚無 PDF 檢視與 AI | 已可建立專案與案件、上傳證據檔案、設定專案密碼鎖，資料全部來自真實查詢。但**PDF 檢視、文字抽取、OCR 與 AI 分析皆未實作**（M7 以後）；尚未上傳檔案的證據資料列以「尚未有檔案」標示。 |
 | K2 | 本機缺少工具 | 此機器未安裝 Docker Desktop、Supabase CLI、GitHub CLI。目前以 PGlite（行程內 PostgreSQL）執行本機資料庫，因此開發與測試**不需要** Docker 或 Supabase CLI；推上雲端（M2b）才需要。 |
 | K3 | 倉庫尚未連到 GitHub | `EvidenceFlow/` 已在 M1 初始化為獨立 git repo（不再與 `Desktop\Project` 下的 `LendOnCounter.py` 等無關檔案共用版本歷史），但尚未建立 GitHub remote。CI workflow 要推上 GitHub 後才會實際執行。 |
 | K4 | 授權條款未定 | `LICENSE` 尚未建立；公開 repo 前須決定（影響商業化模式）。 |

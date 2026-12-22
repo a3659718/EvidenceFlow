@@ -175,7 +175,9 @@
     "processingColumn": "處理狀態",
     "casesColumn": "關聯案件",
     "noFile": "尚未有檔案",
-    "noFileHint": "此筆證據只有詮釋資料；檔案上傳在 M6 實作。"
+    "noFileHint": "此筆證據只有詮釋資料；檔案上傳在 M6 實作。",
+    "download": "下載",
+    "sizeColumn": "檔案大小"
   },
   "verification": {
     "verified": "已核實",
@@ -315,5 +317,27 @@
       "ownerOnly": "只有專案擁有者可以執行這個動作。",
       "generic": "操作未完成，請再試一次。"
     }
+  },
+  "upload": {
+    "heading": "上傳證據檔案",
+    "dropHere": "把檔案拖到這裡，或選擇檔案",
+    "accepted": "支援 PDF、PNG、JPEG、WebP、TXT、Markdown，單檔上限 100 MB。檔案類型以內容判斷，不以副檔名為準。",
+    "chooseFiles": "選擇檔案",
+    "queued": "等待中",
+    "uploading": "上傳中",
+    "retry": "重試",
+    "duplicate": "內容與 {number} 相同，未重複儲存",
+    "hashNotice": "每個檔案上傳後會計算 SHA-256。這只能證明檔案自上傳後未被竄改，不證明文件內容真實或具法律證據能力。",
+    "errors": {
+      "emptyFile": "檔案是空的。",
+      "fileTooLarge": "檔案超過大小上限。",
+      "unsupportedType": "不支援這種檔案類型。",
+      "extensionMismatch": "副檔名與檔案實際內容不符。",
+      "noExtension": "檔名沒有副檔名。",
+      "noFile": "沒有收到檔案。",
+      "network": "連線中斷，請重試。",
+      "generic": "上傳失敗，請重試。"
+    },
+    "queueLabel": "本次上傳的檔案"
   }
 }

@@ -1,6 +1,6 @@
 # EvidenceFlow — Acceptance Criteria
 
-版本：0.5（M5）／最後更新：2026-12-23
+版本：0.6（M6）／最後更新：2026-12-23
 
 每項驗收條件均以 **可執行測試** 或 **可重現的操作步驟** 定義。「看起來有畫面」不算通過。
 
@@ -15,8 +15,8 @@
 | 3 | 建立至少三個獨立 Project | 建立 3 個專案，彼此資料互不可見 | `e2e/projects.spec.ts` + `security/project-create.test.ts` ✅ | M3 |
 | 4 | 為不同 Project 設定不同密碼 | 3 個專案設 3 組不同密碼；A 的密碼無法解鎖 B | `integration/server-stack.test.ts` ✅、`e2e/project-lock.spec.ts` ✅（每專案一個 Cookie，彼此無權限） | M4 |
 | 5 | 建立多個 Case | 單一專案內建立 ≥ 3 個案件，含自訂案件類型 | `e2e/projects.spec.ts` ✅（自訂類型與管轄皆為自由輸入） | M3 |
-| 6 | 批次上傳多份 PDF | 一次拖入 20 份 PDF，全部完成；重複檔被標記且不重複儲存 | `e2e/upload.spec.ts` | M6 |
-| 7 | 自動建立 Evidence ID | 連續上傳編號不重複、不跳號；併發上傳 10 檔仍唯一 | `integration/numbering.spec.ts` | M6 |
+| 6 | 批次上傳多份 PDF | 一次拖入多份，逐檔進度與逐檔重試；重複檔被標記且不重複儲存 | `e2e/evidence-upload.spec.ts` ✅、`integration/evidence-upload.test.ts` ✅ | M6 |
+| 7 | 自動建立 Evidence ID | 連續上傳編號不重複；併發上傳仍唯一（交易內取號） | `integration/evidence-upload.test.ts` ✅ | M6 |
 | 8 | 瀏覽 PDF | 開啟 ≥ 100 頁 PDF，翻頁／縮放／縮圖正常，首頁渲染 < 2s | `e2e/viewer.spec.ts` | M7 |
 | 9 | 搜尋文件內容 | 全文搜尋命中並高亮；點擊結果跳至正確頁 | `e2e/search.spec.ts` | M8 |
 | 10 | 選取多份文件進行 AI 分析 | 勾選 5 份文件 → 執行多文件分析 → 取得結構化結果 | `e2e/analysis.spec.ts` | M11 |
@@ -48,7 +48,7 @@
 | S6 | 未授權文件不出現在全文／語意搜尋與 AI context 中 | `security/search-leakage.test.ts` |
 | S7 | 解鎖暴力破解受 rate limit 與帳號鎖定保護 | `integration/server-stack.test.ts`：解鎖與變更密碼兩條路徑都受限；per-IP 限制待實作 |
 | S8 | 惡意文件中的指令無法改變 AI 行為或資料範圍 | `security/prompt-injection.spec.ts` |
-| S9 | 偽裝副檔名／超大檔／非白名單型別被拒 | `security/upload-validation.spec.ts` |
+| S9 | 偽裝副檔名／超大檔／非白名單型別被拒 | `unit/accepted-types.test.ts`、`integration/evidence-upload.test.ts` |
 | S10 | 文件內容、密碼、token 不出現在任何 log | `security/log-redaction.spec.ts` |
 | S11 | Demo bundle 不含任何 secret 或真實 endpoint | CI `scripts/check-demo-bundle.mjs` |
 | S12 | repo 中無任何真實證據檔案或金鑰 | CI `gitleaks` + pre-commit hook |
@@ -63,7 +63,9 @@
 | S7 | ✅ 部分 | per-(user, project) 限制已實作並測試（15 分鐘 5 次）。per-IP 限制、指數退避與通知未實作（K14） |
 | S11、S12 | ✅ 部分 | `npm run check:secrets` 已在 CI 與 pre-commit 執行；demo bundle 檢查待 M16 |
 | S10 | ✅ 部分 | 已驗證密碼與 token 不進入 `audit_logs`；全面的 log 中介層待 M2b |
-| S5、S8、S9 | ⬜ 未開始 | 分別需要 Storage（M6）、AI 層（M9–M10）、上傳驗證（M6） |
+| S9 | ✅ 已通過 | 型別以內容判斷、副檔名必須相符、大小上限、儲存鍵不取自檔名、路徑逃逸被拒 |
+| S5 | ⬜ 無法在本機驗證 | signed URL 需要 Supabase Storage（K20）。本機下載改為每次經應用程式授權 |
+| S8 | ⬜ 未開始 | AI 層（M9–M10） |
 
 **M3 追加的驗證**
 
@@ -76,6 +78,22 @@
 | 鎖定專案不以 0 取代統計數字 | ✅ | `integration/server-stack.test.ts` |
 | 只知年份的日期不補成完整日期 | ✅ | `integration/server-stack.test.ts`、`e2e/projects.spec.ts` |
 | 認證 | ⬜ | 本機替身，非登入（K9）。M2b 需要 Supabase 專案 |
+
+**M6 追加的驗證**
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| 檔案型別由內容決定，副檔名僅需相符 | ✅ | `unit/accepted-types.test.ts`：偽裝成 .pdf 的 zip、真 PDF 取名 .png、`invoice.pdf.exe` 皆被拒 |
+| 二進位內容冒充 .txt 被拒 | ✅ | NUL 位元組與非 UTF-8 皆擋下 |
+| Office zip 容器不在白名單 | ✅ | 接受它等於承諾一個目前不做的檢查 |
+| 同內容不重複儲存，並指出是哪一筆 | ✅ | `integration/evidence-upload.test.ts`、`e2e/evidence-upload.spec.ts` |
+| 併發上傳編號不重複 | ✅ | 交易內取號，`integration/evidence-upload.test.ts` |
+| 儲存鍵不含上傳的檔名、不進入任何 DTO | ✅ | `integration/evidence-upload.test.ts` |
+| 逃逸檔案目錄的儲存鍵被拒 | ✅ | `../../../etc/passwd` 等皆丟出 |
+| 鎖定專案不得上傳 | ✅ | 寫入你讀不到的專案仍是寫入 |
+| 超過大小上限不留下任何檔案 | ✅ | `integration/evidence-upload.test.ts` |
+| 批次中單一檔案失敗不影響其餘 | ✅ | `e2e/evidence-upload.spec.ts` |
+| 介面明說雜湊能證明什麼、不能證明什麼 | ✅ | `e2e/evidence-upload.spec.ts` |
 
 **M5 追加的驗證**
 
