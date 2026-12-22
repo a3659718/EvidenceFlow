@@ -9,9 +9,17 @@ secrets/
 .supabase/
 
 # === 真實證據與個資（絕不可提交） ===
-sample-data/private/
-evidence/
-uploads/
+#
+# 目錄規則一律用開頭的 "/" 錨定在倉庫根目錄。沒有錨定的 `evidence/` 會匹配
+# **任何深度**同名的目錄 —— 它曾經把 `src/app/api/evidence/` 與專案的證據路由
+# 一起吞掉：檔案在本機好端端的，`git status` 顯示乾淨，所有本機測試都過，
+# 而倉庫裡根本沒有那部分的應用程式。只有從乾淨 checkout 建置的 CI 會發現。
+# `scripts/check-ignored-sources.mjs` 現在會擋下這種情況。
+#
+# 真正保護證據檔案的是下面依副檔名的規則，那些本來就適用於任何深度。
+/sample-data/private/
+/evidence/
+/uploads/
 *.pdf
 *.docx
 *.xlsx
@@ -74,5 +82,6 @@ logs/
 # === Vercel ===
 .vercel
 
-# Local data driver (PGlite). Never commit a database that may hold real evidence.
-.evidenceflow/
+# Local data driver (PGlite) and uploaded files. Never commit a database or a
+# file store that may hold real evidence. Anchored, for the reason above.
+/.evidenceflow/

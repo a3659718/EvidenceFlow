@@ -39,6 +39,12 @@ jobs:
       - name: Secret exposure check
         run: npm run check:secrets
 
+      # A .gitignore rule that silently swallows source is invisible locally:
+      # the tree looks clean and every test passes, while the repository is
+      # missing part of the application. Only a fresh checkout notices.
+      - name: No source is hidden from git
+        run: npm run check:sources
+
   e2e:
     name: End-to-end tests
     runs-on: ubuntu-latest

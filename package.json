@@ -19,11 +19,12 @@
     "test:e2e": "node scripts/reset-e2e-data.mjs && playwright test",
     "test:e2e:ui": "playwright test --ui",
     "check:secrets": "node scripts/check-env-exposure.mjs",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run check:secrets",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run check:secrets && npm run check:sources",
     "hooks:install": "node scripts/install-hooks.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "test:security": "vitest run tests/security",
-    "test:integration": "vitest run --project server tests/integration"
+    "test:integration": "vitest run --project server tests/integration",
+    "check:sources": "node scripts/check-ignored-sources.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
