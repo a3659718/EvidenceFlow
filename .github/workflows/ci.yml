@@ -59,8 +59,26 @@ jobs:
 
       - run: npm ci
 
+      # The browser download is ~130 MB and the apt step pulls a dozen system
+      # libraries. Both are identical between runs, and on a slow runner they
+      # dominate the job — one run spent twenty-five minutes here before any
+      # test started.
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      # The cache restores the browsers but not the system libraries they link
+      # against, so those are installed either way. It is the cheap half.
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       # playwright.config.ts builds the app and serves it with `next start`,
       # so the tests exercise the production artifact.
