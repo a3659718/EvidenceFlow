@@ -68,7 +68,21 @@
   "nav": {
     "home": "Home",
     "projects": "Projects",
-    "skipToContent": "Skip to main content"
+    "skipToContent": "Skip to main content",
+    "dashboard": "Dashboard",
+    "projectNav": "Project navigation",
+    "overview": "Overview",
+    "cases": "Cases",
+    "evidence": "Evidence",
+    "security": "Security",
+    "settings": "Settings",
+    "aiChat": "AI chat",
+    "timeline": "Timeline",
+    "graph": "Knowledge graph",
+    "reports": "Reports",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "closeDrawer": "Close navigation"
   },
   "dev": {
     "localIdentityTitle": "Local development identity",
@@ -96,7 +110,13 @@
     "roleLabel": "Role",
     "updatedLabel": "Last updated",
     "openProject": "Open project",
-    "backToProject": "Back to project"
+    "backToProject": "Back to project",
+    "viewAll": "View all",
+    "archivedTitle": "Archived projects",
+    "scope": "Workspace: {workspace}",
+    "showArchived": "{count} archived projects",
+    "showActive": "Back to active projects",
+    "emptyArchived": "This workspace has no archived projects."
   },
   "projectStatus": {
     "active": "Active",
@@ -125,7 +145,8 @@
     "submit": "Add case",
     "backToProject": "Back to project",
     "linkedEvidence": "Evidence linked to this case",
-    "noLinkedEvidence": "No evidence is linked to this case yet."
+    "noLinkedEvidence": "No evidence is linked to this case yet.",
+    "backToCases": "Back to cases"
   },
   "caseStatus": {
     "open": "Open",
@@ -228,6 +249,65 @@
       "unlockRateLimited": "Too many attempts. Try again in {minutes} minutes.",
       "unlockTemporarilyBlocked": "Unlocking this project is temporarily blocked. Try again later.",
       "projectLocked": "This project is locked.",
+      "ownerOnly": "Only the project owner can do this.",
+      "generic": "That did not go through. Try again."
+    }
+  },
+  "workspace": {
+    "switch": "Switch workspace",
+    "none": "No workspace"
+  },
+  "tabs": {
+    "listLabel": "Open tabs",
+    "close": "Close {title}",
+    "open": "Open a tab",
+    "actions": "Tab actions",
+    "pin": "Pin tab",
+    "unpin": "Unpin tab",
+    "closeOthers": "Close other tabs",
+    "closeRight": "Close tabs to the right",
+    "reopen": "Reopen closed tab",
+    "unlocked": "Unlocked"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "scope": "These figures cover the workspace {workspace} only.",
+    "noWorkspace": "You do not belong to a workspace yet.",
+    "lockedExcluded": "{count} projects are locked. Their cases and evidence are **not** counted below, and appear once you unlock them.",
+    "figures": {
+      "projects": "Active projects",
+      "cases": "Cases",
+      "evidence": "Evidence",
+      "openCases": "Open cases"
+    },
+    "attentionHeading": "Needs attention",
+    "unverified": "Unverified evidence",
+    "withoutFile": "Evidence without a file",
+    "archived": "Archived projects",
+    "recentHeading": "Recently updated projects"
+  },
+  "settings": {
+    "title": "Project settings",
+    "generalHeading": "General",
+    "nameLabel": "Project name",
+    "statusLabel": "Status",
+    "archiveHeading": "Archive this project",
+    "archiveBody": "An archived project leaves the default list. Nothing is deleted and it can be restored at any time.",
+    "archiveSubmit": "Archive project",
+    "restoreHeading": "Restore this project",
+    "restoreBody": "Restoring puts the project back in the active list.",
+    "restoreSubmit": "Restore project",
+    "dangerHeading": "Delete this project",
+    "deleteBody": "Deleting removes the project from every list. The data is kept for {days} days so it can be recovered. Purging after that is not implemented yet.",
+    "deleteConfirmLabel": "Type the project name \"{name}\" to confirm",
+    "deleteSubmit": "Delete project",
+    "done": {
+      "archived": "Archived.",
+      "restored": "Restored."
+    },
+    "errors": {
+      "confirmationMismatch": "That is not the project name.",
+      "unlockFirst": "Unlock this project before archiving or deleting it.",
       "ownerOnly": "Only the project owner can do this.",
       "generic": "That did not go through. Try again."
     }

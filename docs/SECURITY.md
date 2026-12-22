@@ -43,7 +43,7 @@
 | T17 | **權限提升** | member 自行升為 owner | 角色變更僅 owner/admin；不可自我升級；所有變更寫 audit | API 測試 |
 | T18 | **Session 固定／長壽** | 裝置遺失 | Supabase session rotation；登出撤銷所有 unlock session；閒置自動鎖定 | — |
 | T19 | **DoS／成本耗盡** | 匿名或單一用戶狂打 AI | 多層 rate limit、plan 配額、demo 模式零真實呼叫、job 併發上限 | 負載測試 |
-| T20 | **資料無法回復** | 誤刪或災難 | 軟刪除 + 30 天保留；Supabase PITR；匯出功能；刪除需二次確認 | 還原演練 |
+| T20 | **資料無法回復** | 誤刪或災難 | 軟刪除（已實作：`deleted_at`，資料列保留，擁有者在資料庫層仍可見）+ 刪除需輸入專案名稱確認（伺服器端也檢查）。**尚未實作**：回復介面、逾期清除、PITR、匯出（K17） | `security/soft-delete.test.ts` |
 
 ---
 
@@ -86,6 +86,12 @@ gate:   app.is_project_unlocked()（migration 0015）—— 在資料庫，不�
 以 `audit_logs` 中「該使用者 × 該專案」的 `project.unlock_failed` 筆數計算：15 分鐘內 5 次後，連正確密碼也一併拒絕（否則限制只會拖慢本來就猜錯的人）。
 
 刻意**不**做專案層級的總次數閘門：那會讓任何成員故意輸錯就能把其他人鎖在門外（見 KNOWN_ISSUES K14）。
+
+#### 分頁標題也受鎖保護
+
+工作區分頁的標題是「案件：借款返還請求」這樣的字串——**那是內容**。因此 `getTabState()` 在專案鎖定時回傳空集合並標記 `locked`，瀏覽器收到後清除自己的 IndexedDB 副本；`saveTabState()` 在鎖定時一律拒絕。資料列仍保存在伺服器，解鎖後原樣還原。
+
+未做到的部分記在 KNOWN_ISSUES K18：鎖定前已寫入該瀏覽器的副本，要等使用者下次開啟該專案才會被清除。
 
 #### 其他規則
 

@@ -14,26 +14,60 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title') };
 }
 
-export default async function ProjectsPage() {
+interface PageProps {
+  searchParams: Promise<{ workspace?: string; status?: string }>;
+}
+
+export default async function ProjectsPage({ searchParams }: PageProps) {
+  const { workspace, status } = await searchParams;
+
   const [t, tStatus, tRoles] = await Promise.all([
     getTranslations('projects'),
     getTranslations('projectStatus'),
     getTranslations('roles'),
   ]);
 
-  const { workspaces, projects } = await getProjectListView();
+  const view = await getProjectListView({
+    workspaceId: workspace,
+    status: status === 'archived' ? 'archived' : 'active',
+  });
+  const { workspaces, projects } = view;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
       <section>
-        <h1 className="text-xl font-semibold text-text">{t('title')}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-text-muted">{t('subtitle')}</p>
+        <h1 className="text-xl font-semibold text-text">
+          {view.showingArchived ? t('archivedTitle') : t('title')}
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm text-text-muted">
+          {view.workspace ? t('scope', { workspace: view.workspace.name }) : t('subtitle')}
+        </p>
+
+        {/*
+          Archived projects are hidden rather than deleted, so the list says how
+          many are out of sight instead of quietly shortening itself.
+        */}
+        {view.showingArchived ? (
+          <Link
+            href="/projects"
+            className="mt-3 inline-block text-xs text-text-muted underline-offset-4 hover:underline"
+          >
+            ← {t('showActive')}
+          </Link>
+        ) : view.archivedCount > 0 ? (
+          <Link
+            href="/projects?status=archived"
+            className="mt-3 inline-block text-xs text-text-muted underline-offset-4 hover:underline"
+          >
+            {t('showArchived', { count: view.archivedCount })}
+          </Link>
+        ) : null}
 
         {projects.length === 0 ? (
           <Card className="mt-6">
             <CardBody className="flex items-center gap-3 text-sm text-text-muted">
               <FolderKanban aria-hidden className="size-5" />
-              {t('empty')}
+              {view.showingArchived ? t('emptyArchived') : t('empty')}
             </CardBody>
           </Card>
         ) : (

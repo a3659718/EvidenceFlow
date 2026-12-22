@@ -1,6 +1,6 @@
 # EvidenceFlow — Acceptance Criteria
 
-版本：0.4（M4）／最後更新：2026-12-22
+版本：0.5（M5）／最後更新：2026-12-23
 
 每項驗收條件均以 **可執行測試** 或 **可重現的操作步驟** 定義。「看起來有畫面」不算通過。
 
@@ -11,7 +11,7 @@
 | # | 流程 | 驗收方式 | 測試檔 | Milestone |
 |---|---|---|---|---|
 | 1 | 使用者註冊及登入 | 新 Email 註冊 → 收驗證信 → 驗證 → 登入成功；未驗證帳號無法上傳 | `e2e/auth.spec.ts` | M2 |
-| 2 | 建立 Workspace | 註冊後自動有 Personal Workspace；可再建立並切換 | `integration/server-stack.test.ts`（自動建立 ✅）／切換 UI 待 M5 | M3 / M5 |
+| 2 | 建立 Workspace | 註冊後自動有 Personal Workspace；可再建立並切換 | `integration/server-stack.test.ts`（自動建立 ✅）；切換 UI 已於 M5 完成 ✅。**仍缺**：建立第二個工作區的介面（需要 M2b 的帳號與邀請） | M3 / M5 |
 | 3 | 建立至少三個獨立 Project | 建立 3 個專案，彼此資料互不可見 | `e2e/projects.spec.ts` + `security/project-create.test.ts` ✅ | M3 |
 | 4 | 為不同 Project 設定不同密碼 | 3 個專案設 3 組不同密碼；A 的密碼無法解鎖 B | `integration/server-stack.test.ts` ✅、`e2e/project-lock.spec.ts` ✅（每專案一個 Cookie，彼此無權限） | M4 |
 | 5 | 建立多個 Case | 單一專案內建立 ≥ 3 個案件，含自訂案件類型 | `e2e/projects.spec.ts` ✅（自訂類型與管轄皆為自由輸入） | M3 |
@@ -76,6 +76,28 @@
 | 鎖定專案不以 0 取代統計數字 | ✅ | `integration/server-stack.test.ts` |
 | 只知年份的日期不補成完整日期 | ✅ | `integration/server-stack.test.ts`、`e2e/projects.spec.ts` |
 | 認證 | ⬜ | 本機替身，非登入（K9）。M2b 需要 Supabase 專案 |
+
+**M5 追加的驗證**
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| 分頁只能指向本專案內的路由 | ✅ | `unit/workspace-tabs-store.test.ts`、`integration/workspace-shell.test.ts`：`javascript:`、其他專案、外部網址、protocol-relative 皆被拒 |
+| 鎖定專案不回傳任何分頁，且標題不出現在回應中 | ✅ | `integration/workspace-shell.test.ts` 斷言序列化後的狀態不含案件名稱 |
+| 鎖定時拒絕寫入分頁，解鎖後原樣還原 | ✅ | `integration/workspace-shell.test.ts` |
+| 分頁資料列只有本人可讀寫 | ✅ | `security/workspace-tabs.test.ts` |
+| 重新整理後分頁配置還原 | ✅ | `e2e/workspace-shell.spec.ts` |
+| 分頁列與畫面一致（active 分頁即當前頁面） | ✅ | `e2e/workspace-shell.spec.ts` |
+| 側欄數字來自實際查詢 | ✅ | `e2e/workspace-shell.spec.ts`（自建專案 + 1 件案件 → 1／0） |
+| 行動版抽屜可用 | ✅ | 全部 e2e 在 Pixel 7 模擬下同樣執行並通過 |
+| 儀表板明說鎖定專案未計入 | ✅ | `integration/workspace-shell.test.ts`：鎖定後案件數減少且 `lockedProjects` 增加 |
+| 封存／刪除需專案已解鎖 | ✅ | `integration/workspace-shell.test.ts` |
+| 刪除需輸入專案名稱（伺服器端檢查） | ✅ | `integration/workspace-shell.test.ts`、`e2e/workspace-shell.spec.ts` |
+| 刪除是軟刪除，資料列與案件都還在 | ✅ | `integration/workspace-shell.test.ts` |
+| 已刪除專案的內容對所有人消失 | ✅ | `security/soft-delete.test.ts` |
+| 左右分割畫面 | ⬜ | 未實作（K16） |
+| 刪除後的回復介面 | ⬜ | 未實作（K17） |
+
+> 有效性已驗證：把 `app.can_read_project()` 的 `deleted_at is null` 拿掉後，「已刪除專案的內容對所有人消失」確實失敗。
 
 **M4 追加的驗證**
 

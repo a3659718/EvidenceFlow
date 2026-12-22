@@ -4,6 +4,62 @@
 
 ## [Unreleased]
 
+### Added — Phase 1 · M5: Multi-tab Workspace Shell (2026-12-23)
+
+**分頁是導覽狀態，不是第二套渲染系統**
+
+- `src/shared/stores/workspace-tabs.ts`：每個分頁帶著它要開啟的 `href`。這個決定的價值在於它排除了一整類假完成——分頁只能指向實際存在的頁面，不可能出現「打開後是佔位內容」的分頁，而 URL、上一頁與分頁列也不會各說各話。`type` 只列今天真的有路由的六種；wireframe 的 `chat`／`timeline`／`graph`／`report` 跟著它們的功能一起來。
+- 分頁由頁面自己註冊（`<RegisterTab>`）：只有頁面知道自己的標題該是「案件：借款返還請求」。
+- 固定／排序（拖曳或 `Alt+Shift+←/→`）／關閉其他／關閉右側／重新開啟剛關閉的；上限 24 個，超過時讓出最舊的未固定分頁。
+- **快捷鍵是 Alt 系列，不是 wireframe 寫的 `Ctrl/Cmd+W` 與 `Ctrl/Cmd+1..9`**：瀏覽器保留後者且 `preventDefault()` 擋不住，照寫會變成「按下去瀏覽器分頁被關掉」。
+- `src/shared/stores/tab-storage.ts`：IndexedDB 即時寫入；`tabs-provider.tsx` 以 10 秒 debounce 同步到 `workspace_tabs`，載入時比較兩邊時間戳、較新者勝。
+
+**鎖定專案的分頁標題也是內容**
+
+- 分頁標題寫著案件名稱。`getTabState()` 在專案鎖定時回傳空集合並標記 `locked`，瀏覽器收到後清除自己的 IndexedDB 副本；`saveTabState()` 在鎖定時拒絕。資料列保留在伺服器，解鎖後原樣還原。整段機制有整合測試，並斷言序列化後的狀態不含案件名稱。
+- 分頁的 `href` 在寫入與讀出時都以 zod 驗證必須落在本專案路徑內：這個 blob 會繞經瀏覽器儲存，而 `href` 會變成連結的目的地。
+
+**安全修正：軟刪除原本做不到**
+
+- `supabase/migrations/0016_soft_delete_visibility.sql`：`projects_select_member` 結尾是 `deleted_at is null`，而 PostgreSQL 會把 SELECT policy 套用在 UPDATE 的**新資料列**上——所以 `update projects set deleted_at = now()` 產生的正是這條 policy 會隱藏的資料列，**不帶 `RETURNING` 也一樣被拒絕**。產品唯一提供的刪除方式在資料庫層根本執行不了。
+- 這是 `0014` 的同一個教訓換了一個指令。一般化的說法已寫進 DATABASE_SCHEMA §6.3：**policy 中對可變欄位的條件，限制的不只是能讀到什麼，也限制了 UPDATE 能產生什麼。**
+- 修法同時是產品需要的：`can_read_project()` 加上 `deleted_at is null`（已刪除專案的內容對所有人消失，包含擁有者——要讀就先回復），`projects_select_member` 讓擁有者仍看得到專案資料列本身，因此 30 天保留期真的有人看得到、也讓那個 UPDATE 被允許。
+
+**修正：三個在實作中踩到的真實 bug**
+
+- **同步會自我觸發。** server action 之後 Next 會重新渲染頁面；同步成功若不記下新時間戳，那次重新渲染會被當成「別台裝置改了」，於是再 hydrate、再視為變更、再排一次同步——每 10 秒一輪永不停止。
+- **一個 session 的第一個分頁從不被寫下來。** React 先跑子元件的 effect，所以 provider 訂閱 store 時，頁面已經註冊好自己的分頁了。訂閱建立後補一次比較才修掉。
+- **解鎖後分頁列不會回來。** 同樣因為子先父後：hydrate 原本是取代，會把頁面剛註冊的分頁丟掉。改成合併，並且不以時間戳判斷鎖定狀態的變化（鎖定前沒存過分頁的專案，解鎖後 `updatedAt` 仍是 null，和鎖定時留下的值相同）。
+
+**修正：行動版的點擊全面失效**
+
+- 新的頁首（儀表板連結 + 工作區切換）在 412px 下溢出到 521px。行動瀏覽器會**撐寬 layout viewport** 去容納溢出的內容，於是頁面與使用者點擊的位置錯開——所有 `<main>` 內的點擊都打不中。這讓 e2e 從 45 秒變成 12.6 分鐘，而且不是測試的問題。頁首改為窄螢幕只顯示圖示（保留無障礙名稱）、工作區切換在 `sm` 以下隱藏。
+
+**其他**
+
+- `/dashboard`：工作區範圍的真實統計。**鎖定專案不計入，而且畫面明說有幾個專案未計入**——沉默地少算，比不給數字更糟。
+- Workspace 切換（cookie 記住選擇，成員資格仍在伺服器檢查）；專案封存／回復／軟刪除，刪除需輸入專案名稱且**伺服器端也檢查**。
+- 封存與刪除都要求專案**已解鎖**：「我讀不到但我可以刪掉」不是鎖。
+- 案件與證據成為各自的路由（`/cases`、`/evidence`），側欄的每一項因此真的通往不同的地方。
+- 專案側欄可收合（`usePersistentFlag` 以 `useSyncExternalStore` 讀取，避免先畫預設值再跳一下）；行動版抽屜以原生 `<dialog>` 實作，借用瀏覽器自帶的焦點陷阱與 Escape 處理。
+- 側欄連結關閉 prefetch：六個連結同時在畫面上，預設會在渲染當下預抓整個專案——六次伺服器渲染排在使用者真正要看的那一頁前面。
+
+**測試**
+
+- `tests/unit/workspace-tabs-store.test.ts`（16 項）：開啟／重用／關閉落點／固定與「關閉其他」／跨固定邊界的拖曳／上限／hydrate 合併／鎖定清空／href 驗證。
+- `tests/integration/workspace-shell.test.ts`（15 項）：分頁往返、一列一專案、越界 href 與未知型別被拒、鎖定三態、儀表板排除鎖定專案、封存／回復／刪除確認／軟刪除保留資料列／鎖定時拒絕封存與刪除／稽核紀錄。
+- `tests/security/soft-delete.test.ts`、`tests/security/workspace-tabs.test.ts`。
+- `tests/e2e/workspace-shell.spec.ts` 與共用的 `tests/e2e/helpers.ts`（側欄在桌機是欄、在手機是抽屜，helper 依 viewport 分流——否則 mobile 會等一個永遠不會出現的連結）。
+- 合計：170 項 vitest（44 unit + 42 integration + 84 security）+ 48 項 Playwright（含完整的 Pixel 7 行動版）。
+- **有效性已驗證**：拿掉 `can_read_project()` 的 `deleted_at is null` 後，軟刪除的內容隔離測試確實失敗。
+
+### Notes — M5
+
+- Phase 1 到此結束。認證仍未實作（M2b）。
+- 左右分割畫面、分頁捲動位置與未儲存標記未做：目前沒有可捲動或可編輯的內容，要等 M7（K16、K19）。
+- 刪除後的 30 天保留**沒有回復介面**，也沒有逾期清除排程（K17）。
+- 分頁同步最多可能遺失 10 秒的變動（K18）。
+
 ### Added — Phase 1 · M4: Project Password Lock (2026-12-22)
 
 **鎖本身**

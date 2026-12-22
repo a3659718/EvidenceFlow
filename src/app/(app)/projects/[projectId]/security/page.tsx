@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
+import { RegisterTab } from '../tabs-provider';
 import {
   ChangePasswordForm,
   LockNowForm,
@@ -32,15 +33,28 @@ export const metadata: Metadata = { title: 'Project security' };
 export default async function ProjectSecurityPage({ params }: PageProps) {
   const { projectId } = await params;
 
-  const [t, tProjects] = await Promise.all([
+  const [t, tProjects, tNav] = await Promise.all([
     getTranslations('lock'),
     getTranslations('projects'),
+    getTranslations('nav'),
   ]);
 
   const state = await orNotFound(getProjectLockState(projectId));
 
   return (
     <div className="space-y-6">
+      {/*
+        Registered only when unlocked: a tab is persisted, and while the
+        project is locked nothing about it should be written down.
+      */}
+      {state.unlocked ? (
+        <RegisterTab
+          type="security"
+          title={tNav('security')}
+          href={`/projects/${projectId}/security`}
+        />
+      ) : null}
+
       <header className="space-y-1">
         <Link
           href={`/projects/${projectId}`}
@@ -48,7 +62,7 @@ export default async function ProjectSecurityPage({ params }: PageProps) {
         >
           ← {tProjects('backToProject')}
         </Link>
-        <h1 className="text-xl font-semibold text-text">{t('settingsTitle')}</h1>
+        <h2 className="text-xl font-semibold text-text">{t('settingsTitle')}</h2>
         <p className="max-w-2xl text-sm text-text-muted">{t('settingsIntro')}</p>
       </header>
 

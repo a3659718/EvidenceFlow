@@ -944,6 +944,26 @@ and s.token_hash = any (app.presented_unlock_tokens())
 
 ---
 
+## 6.3 Migration 0016 — 軟刪除為什麼原本做不到
+
+`projects_select_member` 的結尾是 `deleted_at is null`。PostgreSQL 會把 SELECT policy 套用在 UPDATE 的**新資料列**上，因此 `update projects set deleted_at = now()` 產生的正是這條 policy 會隱藏的資料列，**不帶 `RETURNING` 也一樣被拒絕**。產品唯一提供的刪除方式，在資料庫層根本執行不了。
+
+這和 `0014` 是同一個教訓換了一個指令，而一般化的說法值得寫下來：
+
+> **policy 中對可變欄位的條件，限制的不只是「可以讀到什麼」，也限制了「UPDATE 可以產生什麼」。**
+> 任何被 policy 檢查的欄位，都可能是應用程式改不動的欄位。
+
+`0016` 的修法同時是產品本來就需要的：刪除保留資料 30 天以便救回（SECURITY.md T20），而一個沒有人看得到的保留期不是救援路徑。
+
+| 變更 | 效果 |
+|---|---|
+| `app.can_read_project()` 加上 `deleted_at is null` | 已刪除專案的案件、證據、文件對**所有人**（含擁有者）消失。要讀就先回復，讓「已刪除」只有一種意思 |
+| `projects_select_member` 加上 `or app.project_role(id) = 'owner'` | 擁有者仍看得到專案資料列本身，因此可以回復它——也因此那個執行刪除的 UPDATE 被允許產生它所產生的資料列 |
+
+> 另一個順帶記下的行為：**UPDATE 的資料列若不符合 policy 的 USING 條件，不會報錯，而是靜靜地不更新。** 這就是 `softDeleteProject()` 在結果為空時回報 `NOT_FOUND` 而不是假設成功的原因。
+
+---
+
 ## 7. RLS 的驗證方式
 
 政策本身由 `tests/security/` 以 **PGlite**（在 Node 行程內執行的真實 PostgreSQL）驗證：套用真正的 migration，再以 `authenticated` 角色直接查資料庫，完全繞過應用程式。這代表測試檢驗的是政策，而不是 API 的檢查邏輯。
@@ -960,6 +980,8 @@ npm run test:security
 | `tenant-isolation.test.ts` | User A 無法讀、改、刪 User B 的 workspace／project／case／evidence／chunk／embedding；無法自行加入他人專案或工作空間；無法讀取密碼雜湊與他人解鎖工作階段 |
 | `project-lock.test.ts` | 鎖定專案僅列出專案本身，所有內容表與檢索函式回傳空集合；寫入被拒；過期／已撤銷／閒置逾時的解鎖工作階段無效；**未出示 token、出示錯誤 token、出示儲存的 hash 一律無效**；A 的解鎖不會讓 B 也看得到；無法把專案標記為鎖定但不設密碼 |
 | `password-hashing.test.ts` | 專案密碼為 Argon2id 且參數符合 OWASP；每次雜湊有不同 salt；損毀的雜湊讀作密碼錯誤；解鎖 token 的熵與雜湊儲存 |
+| `soft-delete.test.ts` | 擁有者可以軟刪除自己的專案（`0016` 的回歸測試）；非擁有者的 UPDATE 靜靜地不生效；刪除後專案資料列僅擁有者可見、內容對所有人消失、回復後內容回來 |
+| `workspace-tabs.test.ts` | 分頁資料列只有本人可讀；不能代寫他人的資料列；不能指向非成員的工作區；`anon` 無任何權限 |
 | `search-leakage.test.ts` | 全文與語意檢索都只回傳可存取專案的 chunk；傳入他人 project_id 只會縮小範圍，不會擴大 |
 | `seed.test.ts` | 範例資料為虛構、可重複執行、同一證據跨案件不複製、年度精確度不被補齊 |
 

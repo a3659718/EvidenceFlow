@@ -130,6 +130,21 @@ M4 以 **server actions** 實作，不是上表的 REST 端點。原因是這些
 
 錯誤碼對應：密碼錯誤回 `VALIDATION_FAILED`（422，訊息為 i18n key），達到次數限制回 `RATE_LIMITED`（429），鎖定專案的內容請求回 `PROJECT_LOCKED`（423）。
 
+### M5 的 server actions
+
+同樣以 server action 實作，理由同上。
+
+| Server action | 對應 service | 權限 |
+|---|---|---|
+| `syncTabsAction` | `saveTabState` | 專案成員，且專案必須已解鎖 |
+| `selectWorkspaceAction` | `selectWorkspace` | 該工作區的成員 |
+| `archiveProjectAction` / `restoreProjectAction` | `archiveProject` / `restoreProject` | 專案擁有者，且專案必須已解鎖 |
+| `deleteProjectAction` | `deleteProject` | 專案擁有者、已解鎖，且需輸入專案名稱（伺服器端檢查） |
+
+- `syncTabsAction` **不丟例外**：它跑在計時器上，使用者沒有要求它，所以一次背景同步失敗不應該變成錯誤畫面。鎖定專案回 `skipped`，那是「同步送出時專案剛好被鎖上」的正常結果。
+- 封存與刪除都要求專案**已解鎖**，不只是看得到。否則「我讀不到但我可以刪掉」會讓專案鎖失去意義。
+- 分頁同步**不寫稽核日誌**：它每幾秒一次，寫進去只會把真正重要的紀錄淹掉。它不是安全事件。
+
 ---
 
 ## 5. Case

@@ -47,6 +47,7 @@
 - PGlite 測試環境：套用真實 migration 後以 `authenticated` 角色直接查資料庫
 - **DoD 達成**：`npm run test:security` 通過，涵蓋租戶隔離、專案鎖定、檢索外洩、seed 正確性
 - M3 追加 `0014`：修正 `insert ... returning` 被 SELECT policy 拒絕（PostgREST 一律加 RETURNING，雲端同樣受影響）
+- M5 追加 `0016`：讓軟刪除成為可能（SELECT policy 會套用在 UPDATE 的**新資料列**上），並讓已刪除專案的內容對所有人消失
 - M4 追加 `0015`：`app.is_project_unlocked()` 改為同時檢查請求送出的解鎖 token 與閒置時間；新增 `app.presented_unlock_tokens()`、`app.revoke_unlock_sessions()` 與 `projects_lock_requires_password` trigger
 
 **M2b — 認證流程 ⬜ 需要 Supabase 專案**
@@ -71,10 +72,14 @@
 - **DoD 達成**：128 項 vitest（含 12 項密碼雜湊、14 項鎖定 RLS、12 項鎖定流程整合）與 34 項 e2e 全數通過；移除 token 綁定或閒置檢查會讓 5 項測試失敗（已實際驗證）
 - **未完成**：per-IP 限制、指數退避、失敗通知（K14）；前端閒置倒數（K15）；PIN 形式（schema 已預留 `kind`）；鎖定時清除前端快取（要等 M6 有檔案與快取才有意義）
 
-### M5 — Multi-tab Workspace Shell（約 1 週）
-- 分頁新增／關閉／固定／排序／恢復、快捷鍵、左右分割、IndexedDB + `workspace_tabs` 同步
-- Sidebar 導覽、行動版抽屜
-- **DoD**：重新登入後工作環境還原；e2e 分頁操作測試通過
+### M5 — Multi-tab Workspace Shell ✅ 已完成
+- **分頁即導覽狀態**：每個分頁帶著它要開啟的路由，因此不存在「打開後是佔位內容」的分頁，深層連結、上一頁與分頁列也不會各說各話
+- 新增／關閉／固定／排序（拖曳或 Alt+Shift+方向鍵）／重新開啟剛關閉的分頁；上限 24 個，超過時讓出最舊的未固定分頁
+- IndexedDB 即時寫入 + 10 秒 debounce 同步至 `workspace_tabs`；載入時比較兩者時間戳，較新者勝
+- **鎖定專案不回傳任何分頁**：分頁標題寫著案件名稱，那是內容；鎖定時伺服器回傳空集合並要求瀏覽器清除本機副本，解鎖後還原
+- 專案側欄（可收合，行動版為 `<dialog>` 抽屜）、Workspace 切換、總覽儀表板、專案封存／回復／刪除
+- **DoD 達成**：170 項 vitest + 48 項 Playwright（含行動版）全部通過；重新整理後分頁配置還原
+- **未完成**：左右分割畫面（⌘\）；`Ctrl/Cmd+W`／`Ctrl/Cmd+1..9` 改為 Alt 系列（瀏覽器保留這些組合，見 UI_WIREFRAME §8）；分頁的捲動位置與未儲存標記（要等 M7 有可捲動的內容）；刪除後的 30 天救回介面（K17）
 
 ---
 

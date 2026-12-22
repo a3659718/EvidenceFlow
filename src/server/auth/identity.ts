@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import { getLocalDatabase } from '@/server/db/local-database';
 import { serverEnv } from '@/server/env';
 import { AppError } from '@/server/errors';
@@ -27,8 +29,12 @@ export interface Identity {
  * Supabase driver: reads the verified session. Not implemented yet, and it
  * fails loudly rather than falling back to the stand-in, so a misconfigured
  * cloud deployment cannot silently serve one shared identity to everyone.
+ *
+ * Wrapped in React's `cache`, so the layout, the shell and the page share one
+ * lookup per request instead of repeating it. The cache is per request, not
+ * global: one user's identity can never be served to another.
  */
-export async function getIdentity(): Promise<Identity | null> {
+export const getIdentity = cache(async function getIdentity(): Promise<Identity | null> {
   const env = serverEnv();
 
   if (env.EF_DATA_DRIVER !== 'local') {
@@ -54,4 +60,4 @@ export async function getIdentity(): Promise<Identity | null> {
     displayName: row.display_name ?? env.EF_LOCAL_USER_NAME,
     isLocalStub: true,
   };
-}
+});

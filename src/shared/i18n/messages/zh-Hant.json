@@ -68,7 +68,21 @@
   "nav": {
     "home": "首頁",
     "projects": "專案",
-    "skipToContent": "跳至主要內容"
+    "skipToContent": "跳至主要內容",
+    "dashboard": "總覽儀表板",
+    "projectNav": "專案導覽",
+    "overview": "專案總覽",
+    "cases": "案件",
+    "evidence": "證據",
+    "security": "安全設定",
+    "settings": "專案設定",
+    "aiChat": "AI 對話",
+    "timeline": "時間軸",
+    "graph": "知識圖譜",
+    "reports": "報告",
+    "collapseSidebar": "收合側欄",
+    "expandSidebar": "展開側欄",
+    "closeDrawer": "關閉導覽"
   },
   "dev": {
     "localIdentityTitle": "本機開發身分",
@@ -96,7 +110,13 @@
     "roleLabel": "角色",
     "updatedLabel": "最後更新",
     "openProject": "開啟專案",
-    "backToProject": "回到專案"
+    "backToProject": "回到專案",
+    "viewAll": "查看全部",
+    "archivedTitle": "已封存的專案",
+    "scope": "工作區：{workspace}",
+    "showArchived": "另有 {count} 個已封存的專案",
+    "showActive": "回到進行中的專案",
+    "emptyArchived": "這個工作區沒有已封存的專案。"
   },
   "projectStatus": {
     "active": "進行中",
@@ -125,7 +145,8 @@
     "submit": "新增案件",
     "backToProject": "返回專案",
     "linkedEvidence": "此案件關聯的證據",
-    "noLinkedEvidence": "尚未有證據關聯到此案件。"
+    "noLinkedEvidence": "尚未有證據關聯到此案件。",
+    "backToCases": "回到案件清單"
   },
   "caseStatus": {
     "open": "待處理",
@@ -142,7 +163,7 @@
   },
   "evidence": {
     "title": "證據",
-    "empty": "此專案尚無證據。",
+    "empty": "這個專案尚未有證據。",
     "numberColumn": "編號",
     "titleColumn": "標題",
     "dateColumn": "文件日期",
@@ -228,6 +249,65 @@
       "unlockRateLimited": "嘗試次數過多，請於 {minutes} 分鐘後再試。",
       "unlockTemporarilyBlocked": "此專案的解鎖已被暫時停用，請稍後再試。",
       "projectLocked": "此專案目前為鎖定狀態。",
+      "ownerOnly": "只有專案擁有者可以執行這個動作。",
+      "generic": "操作未完成，請再試一次。"
+    }
+  },
+  "workspace": {
+    "switch": "切換工作區",
+    "none": "尚無工作區"
+  },
+  "tabs": {
+    "listLabel": "開啟的分頁",
+    "close": "關閉「{title}」",
+    "open": "開啟新分頁",
+    "actions": "分頁操作",
+    "pin": "固定分頁",
+    "unpin": "取消固定",
+    "closeOthers": "關閉其他分頁",
+    "closeRight": "關閉右側分頁",
+    "reopen": "重新開啟剛關閉的分頁",
+    "unlocked": "已解鎖"
+  },
+  "dashboard": {
+    "title": "總覽儀表板",
+    "scope": "以下數字僅涵蓋工作區「{workspace}」。",
+    "noWorkspace": "尚未加入任何工作區。",
+    "lockedExcluded": "有 {count} 個專案目前為鎖定狀態，其案件與證據**未**計入以下數字。解鎖後才會出現。",
+    "figures": {
+      "projects": "進行中的專案",
+      "cases": "案件",
+      "evidence": "證據",
+      "openCases": "尚未結案"
+    },
+    "attentionHeading": "待處理",
+    "unverified": "尚未核實的證據",
+    "withoutFile": "尚未有檔案的證據",
+    "archived": "已封存的專案",
+    "recentHeading": "最近更新的專案"
+  },
+  "settings": {
+    "title": "專案設定",
+    "generalHeading": "基本資料",
+    "nameLabel": "專案名稱",
+    "statusLabel": "狀態",
+    "archiveHeading": "封存專案",
+    "archiveBody": "封存後，專案不再出現在預設清單中，但資料完全保留，隨時可以回復。",
+    "archiveSubmit": "封存專案",
+    "restoreHeading": "回復專案",
+    "restoreBody": "回復後，專案會重新出現在進行中的清單。",
+    "restoreSubmit": "回復專案",
+    "dangerHeading": "刪除專案",
+    "deleteBody": "刪除後，專案會從所有清單中移除，資料保留 {days} 天以便救回。此期間之後的清除方式尚未實作。",
+    "deleteConfirmLabel": "請輸入專案名稱「{name}」以確認",
+    "deleteSubmit": "刪除專案",
+    "done": {
+      "archived": "已封存。",
+      "restored": "已回復。"
+    },
+    "errors": {
+      "confirmationMismatch": "輸入的名稱與專案名稱不符。",
+      "unlockFirst": "請先解鎖此專案，才能封存或刪除。",
       "ownerOnly": "只有專案擁有者可以執行這個動作。",
       "generic": "操作未完成，請再試一次。"
     }

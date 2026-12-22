@@ -56,20 +56,55 @@ const PROJECT_SELECT = `
     from projects p
 `;
 
+export interface ProjectListFilter {
+  workspaceId?: string | undefined;
+  /**
+   * Which lifecycle states to include. Archived projects are left out by
+   * default: an archive that still clutters the list is only a label.
+   */
+  status?: 'active' | 'archived' | 'all';
+  limit?: number;
+}
+
 export async function listProjectsForUser(
   userId: string,
-  workspaceId?: string,
+  filter: ProjectListFilter = {},
 ): Promise<ProjectSummary[]> {
+  const status = filter.status ?? 'active';
+
   return withUser(userId, async (db) => {
     const rows = await db.query<ProjectRow>(
       `${PROJECT_SELECT}
         where p.deleted_at is null
           and ($1::uuid is null or p.workspace_id = $1::uuid)
-        order by p.updated_at desc`,
-      [workspaceId ?? null],
+          and ($2 = 'all'
+               or ($2 = 'archived' and p.status = 'archived')
+               or ($2 = 'active' and p.status <> 'archived'))
+        order by p.updated_at desc
+        limit $3`,
+      [filter.workspaceId ?? null, status, filter.limit ?? 200],
     );
 
     return rows.map(toSummary);
+  });
+}
+
+/** How many projects in scope are archived, so the list can offer to show them. */
+export async function countArchivedProjects(
+  userId: string,
+  workspaceId?: string,
+): Promise<number> {
+  return withUser(userId, async (db) => {
+    const row = await db.maybeOne<{ n: number }>(
+      `select count(*)::int as n
+         from projects p
+        where p.deleted_at is null
+          and p.status = 'archived'
+          and ($1::uuid is null or p.workspace_id = $1::uuid)`,
+      [workspaceId ?? null],
+    );
+
+    return row?.n ?? 0;
   });
 }
 
@@ -114,5 +149,52 @@ export async function createProject(
     );
 
     return project.id;
+  });
+}
+
+/**
+ * Project lifecycle.
+ *
+ * Archiving is a status change and reverses cleanly. Deleting sets
+ * `deleted_at` and nothing else: the rows stay, so a mistaken delete is
+ * recoverable for the retention window (docs/SECURITY.md T20). Nothing in the
+ * application issues a hard DELETE on a project.
+ *
+ * All three run as the user, so the `project_members_write_owner` policy —
+ * not this code — is what decides whether they are allowed.
+ */
+export async function setProjectStatus(
+  userId: string,
+  projectId: string,
+  status: 'active' | 'archived',
+): Promise<void> {
+  await withUser(userId, async (db) => {
+    const rows = await db.query(
+      `update projects
+          set status = $2
+        where id = $1 and deleted_at is null
+        returning id`,
+      [projectId, status],
+    );
+
+    if (rows.length === 0) {
+      throw new AppError('NOT_FOUND', 'Project not found.');
+    }
+  });
+}
+
+export async function softDeleteProject(userId: string, projectId: string): Promise<void> {
+  await withUser(userId, async (db) => {
+    const rows = await db.query(
+      `update projects
+          set deleted_at = now()
+        where id = $1 and deleted_at is null
+        returning id`,
+      [projectId],
+    );
+
+    if (rows.length === 0) {
+      throw new AppError('NOT_FOUND', 'Project not found.');
+    }
   });
 }

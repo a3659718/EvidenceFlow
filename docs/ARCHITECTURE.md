@@ -19,6 +19,7 @@
 | 9 | 狀態管理 | Zustand（UI/tabs）+ TanStack Query（server state） | 職責分離，避免把伺服器資料塞進全域 store |
 | 10 | 圖譜 | Cytoscape.js | 支援大圖、佈局演算法、最短路徑；React Flow 偏向編輯器 |
 | 11 | 資料驅動 | **可抽換的 data driver**：`local`（PGlite，行程內 PostgreSQL）／`supabase` | 同一套 migration 與 RLS 在本機就能執行，開發與測試不需要 Docker 或雲端帳號；Mode C 自架也用得上 |
+| 13 | 分頁模型 | **分頁 = 一個路由**（`href`），而非獨立的內容容器 | 分頁只能開啟實際存在的頁面，不會出現佔位內容；URL、上一頁與分頁列三者必然一致 |
 | 12 | 認證與授權分離 | 身分來源（`src/server/auth/identity.ts`）與授權（guards + RLS）各自獨立 | 認證在等 Supabase 專案時，授權已可完整實作並驗證；M2b 只需替換身分來源，guards 與政策不動 |
 
 ### ADR 5 補充：為什麼 Cookie 必須被檢查
@@ -267,11 +268,51 @@ Query → (1) 權限過濾：只取使用者可讀且已解鎖的 project/case/e
 
 ## 7. Multi-tab Workspace
 
-- Tab 狀態模型：`{ id, type, title, params, pinned, scrollState, dirty }`，`type` 為 `dashboard | case | document | evidence | chat | timeline | entity | graph | compare | board | report`。
-- 以 Zustand 管理，`persist` 中介層寫入 IndexedDB（即時）＋ 每 10 秒 debounce 同步至 `workspace_tabs`（跨裝置還原）。
-- 專案鎖定時：清除該專案所有 tab 的內容快取，但保留 tab 清單（重新解鎖後還原）。
-- 快捷鍵：`Ctrl/Cmd+T` 新分頁、`Ctrl/Cmd+W` 關閉、`Ctrl/Cmd+1..9` 切換、`Ctrl/Cmd+K` 全域搜尋、`Ctrl/Cmd+\` 分割畫面。
-- 行動版：抽屜式側欄 + 可水平滑動分頁列 + 單欄內容。
+**實作狀態：M5 已完成。** 以下是實際行為。
+
+### 分頁是導覽狀態，不是第二套渲染系統
+
+`{ id, type, title, href, pinned }`。關鍵欄位是 `href`：**每個分頁帶著它要開啟的路由**，點分頁就是導航過去。這個決定帶來三件事：
+
+- 不可能存在「打開後是佔位內容」的分頁——分頁只能指向實際存在的頁面；
+- 深層連結、瀏覽器的上一頁、分頁列三者不會各說各話，因為它們看的是同一個 URL；
+- 不需要一份「分頁型別 → 元件」的註冊表，也就不會有人為了讓分頁列好看而先註冊一個還沒有內容的型別。
+
+`type` 目前只有 `overview | cases | case | evidence | security | settings`，也就是今天真的有路由的那些。Wireframe 中的 `chat`、`timeline`、`graph`、`matrix`、`board`、`report` 會跟著它們的功能一起出現（M10 之後）。
+
+分頁由頁面自己註冊（`<RegisterTab>`），不是由 layout 從 URL 推測：只有頁面知道自己的標題該是「案件：借款返還請求」。
+
+### 持久化
+
+| 層 | 時機 | 用途 |
+|---|---|---|
+| IndexedDB（`idb-keyval`） | 每次變更立刻 | 重新整理後瞬間還原；伺服器短暫不可用也不影響 |
+| `workspace_tabs` 資料列 | 10 秒 debounce，加上頁面隱藏時 flush | 跨裝置還原；清除網站資料後仍在 |
+
+載入時比較兩者的時間戳，**較新者勝**——伺服器端渲染無從得知這個瀏覽器離線時做了什麼，所以不預設哪一邊權威。
+
+兩個實作上的陷阱，都已經踩過並修掉：
+
+1. **server action 會導致頁面重新渲染。** 同步成功後若不記下新的時間戳，那次重新渲染會被誤判為「別台裝置改了」，於是再次 hydrate、再次視為變更、再排一次同步——每 10 秒一輪，永不停止。
+2. **React 先跑子元件的 effect，再跑父元件的。** 所以 provider 訂閱 store 時，畫面上那一頁已經註冊好自己的分頁了。hydrate 因此是**合併**而非取代（否則會把使用者正在看的那個分頁丟掉），而訂閱建立後要立刻補一次比較（否則一個 session 的第一個分頁永遠不會被寫下來）。
+
+### 鎖定專案
+
+分頁標題寫著案件與證據的名稱，**那是內容**。因此專案鎖定時：伺服器對 `getTabState` 回傳空集合並標記 `locked`，瀏覽器收到後清除自己的 IndexedDB 副本。資料列仍在伺服器上，解鎖後原樣還原。
+
+### 快捷鍵
+
+`Alt+1..9` 切換、`Alt+W` 關閉、`Alt+Shift+T` 重新開啟、`Alt+P` 固定、`Alt+Shift+←/→` 移動。
+
+**不是** `Ctrl/Cmd+W` 與 `Ctrl/Cmd+1..9`：主流瀏覽器保留這些組合，`preventDefault()` 擋不住，照 wireframe 綁下去的結果是使用者按了之後瀏覽器分頁被關掉。詳見 UI_WIREFRAME §8。
+
+### 行動版
+
+側欄在 `lg` 以下變成以原生 `<dialog>` 實作的抽屜——`showModal()` 自帶焦點陷阱、Escape 處理與 top-layer 渲染，自己做這三件事至少會做錯一件。分頁列可水平捲動。
+
+### 尚未實作
+
+左右分割畫面（`⌘\`）、分頁的捲動位置與未儲存標記（要等 M7 有可捲動、可編輯的內容才有意義）。
 
 ---
 

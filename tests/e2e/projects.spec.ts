@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+import { openProjectSection } from './helpers';
 
 /**
  * The project → case → evidence flow against a production build.
@@ -53,9 +55,19 @@ test.describe('projects', () => {
 });
 
 test.describe('project detail', () => {
-  test('shows evidence with the precision each date was recorded at', async ({ page }) => {
+  /**
+   * Since M5 the evidence table and the case form are routes of their own
+   * inside the project shell, reached from the sidebar, rather than sections
+   * of the overview page.
+   */
+  async function openSection(page: Page, label: string | RegExp) {
     await page.goto('/projects');
     await page.getByRole('link', { name: /東海貿易/ }).click();
+    await openProjectSection(page, label);
+  }
+
+  test('shows evidence with the precision each date was recorded at', async ({ page }) => {
+    await openSection(page, /證據/);
 
     const table = page.getByRole('table');
     await expect(table).toBeVisible();
@@ -70,8 +82,7 @@ test.describe('project detail', () => {
   });
 
   test('marks evidence that has no file yet', async ({ page }) => {
-    await page.goto('/projects');
-    await page.getByRole('link', { name: /東海貿易/ }).click();
+    await openSection(page, /證據/);
 
     // Nothing has been uploaded before M6, and the rows say so rather than
     // looking like openable documents.
@@ -81,8 +92,7 @@ test.describe('project detail', () => {
   test('creates a case and opens its detail page', async ({ page }) => {
     const name = `E2E Case ${Date.now()}`;
 
-    await page.goto('/projects');
-    await page.getByRole('link', { name: /東海貿易/ }).click();
+    await openSection(page, /案件/);
 
     await page.getByLabel('案件名稱').fill(name);
     await page.getByLabel('管轄／地區').fill('Singapore');

@@ -1,8 +1,11 @@
-import { FolderKanban, Home, ShieldAlert } from 'lucide-react';
+import { FolderKanban, Home, LayoutDashboard, ShieldAlert } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 
+import { WorkspaceSwitcher } from './workspace-switcher';
+
 import { getIdentity } from '@/server/auth/identity';
+import { getWorkspaceContext } from '@/server/services/workspace';
 import { LocaleSwitcher } from '@/shared/ui/locale-switcher';
 import { ThemeToggle } from '@/shared/ui/theme-toggle';
 
@@ -15,8 +18,9 @@ export const dynamic = 'force-dynamic';
 /**
  * The application shell.
  *
- * The multi-tab project workspace described in docs/UI_WIREFRAME.md is M5; this
- * is the plain navigation that precedes it.
+ * Global navigation and the workspace in scope. The per-project shell — the
+ * sidebar and tab strip — lives in the project layout, because tabs belong to
+ * one project and must not survive a move to another (docs/ARCHITECTURE.md §7).
  */
 export default async function AppLayout({
   children,
@@ -27,6 +31,11 @@ export default async function AppLayout({
     getTranslations('dev'),
   ]);
   const identity = await getIdentity();
+  // A signed-out request renders the shell without a workspace rather than
+  // failing: the page inside is what decides whether it needs an identity.
+  const workspace = identity
+    ? await getWorkspaceContext()
+    : { workspaces: [], current: null };
 
   return (
     <div className="min-h-dvh bg-bg-subtle">
@@ -43,24 +52,47 @@ export default async function AppLayout({
             {t('name')}
           </Link>
 
-          <nav className="flex items-center gap-1 text-sm">
+          <nav className="flex min-w-0 items-center gap-0.5 text-sm sm:gap-1">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-text-muted hover:bg-surface-2 hover:text-text"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-1.5 text-text-muted hover:bg-surface-2 hover:text-text sm:px-2.5"
             >
               <Home aria-hidden className="size-4" />
-              {tNav('home')}
+              <span className="sr-only sm:not-sr-only">{tNav('home')}</span>
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-1.5 text-text-muted hover:bg-surface-2 hover:text-text sm:px-2.5"
+            >
+              <LayoutDashboard aria-hidden className="size-4" />
+              <span className="sr-only sm:not-sr-only">{tNav('dashboard')}</span>
             </Link>
             <Link
               href="/projects"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-text-muted hover:bg-surface-2 hover:text-text"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-1.5 text-text-muted hover:bg-surface-2 hover:text-text sm:px-2.5"
             >
               <FolderKanban aria-hidden className="size-4" />
-              {tNav('projects')}
+              <span className="sr-only sm:not-sr-only">{tNav('projects')}</span>
             </Link>
           </nav>
 
-          <div className="ml-auto flex items-center gap-2">
+          {/*
+            Hidden on a phone, where the row has no space for it. The workspace
+            in scope is still named on the pages whose figures depend on it —
+            the project list and the dashboard — so nothing is left unsaid.
+          */}
+          <div className="hidden min-w-0 sm:flex">
+            <WorkspaceSwitcher
+              workspaces={workspace.workspaces.map((item) => ({
+                id: item.id,
+                name: item.name,
+                projectCount: item.projectCount,
+              }))}
+              currentId={workspace.current?.id ?? null}
+            />
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <LocaleSwitcher />
             <ThemeToggle />
           </div>
@@ -89,7 +121,7 @@ export default async function AppLayout({
         </div>
       ) : null}
 
-      <main id="main" className="mx-auto max-w-6xl px-4 py-8">
+      <main id="main" className="mx-auto max-w-7xl px-4 py-8">
         {children}
       </main>
     </div>

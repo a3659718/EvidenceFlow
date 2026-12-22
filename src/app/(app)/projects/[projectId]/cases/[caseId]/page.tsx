@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 
 import { EvidenceTable } from '../../evidence-table';
+import { RegisterTab } from '../../tabs-provider';
 
 import { orNotFound } from '@/server/not-found';
 import { getCaseDetailView } from '@/server/services/cases';
@@ -34,16 +35,26 @@ export default async function CasePage({ params }: PageProps) {
 
   return (
     <div className="space-y-6">
+      {/*
+        The tab is titled with the case name, which is why the page registers
+        it rather than the layout: only the page knows what it is showing.
+      */}
+      <RegisterTab
+        type="case"
+        title={view.case.name}
+        href={`/projects/${projectId}/cases/${caseId}`}
+      />
+
       <Link
-        href={`/projects/${projectId}`}
+        href={`/projects/${projectId}/cases`}
         className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text"
       >
         <ArrowLeft aria-hidden className="size-3.5" />
-        {t('backToProject')}
+        {t('backToCases')}
       </Link>
 
       <header className="space-y-2">
-        <h1 className="text-xl font-semibold text-text">{view.case.name}</h1>
+        <h2 className="text-xl font-semibold text-text">{view.case.name}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">{tStatus(view.case.status)}</Badge>
           <Badge tone={view.case.priority === 'urgent' ? 'danger' : 'info'}>

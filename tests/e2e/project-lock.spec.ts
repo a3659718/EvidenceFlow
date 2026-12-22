@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { openProjectSection } from './helpers';
+
 /**
  * The project password lock, end to end against a production build.
  *
@@ -25,7 +27,7 @@ async function createProject(page: Page, name: string) {
 }
 
 async function openSecurity(page: Page) {
-  await page.getByRole('link', { name: '安全設定' }).click();
+  await openProjectSection(page, '安全設定');
   await expect(page.getByRole('heading', { name: '專案安全設定' })).toBeVisible();
 }
 
@@ -78,8 +80,9 @@ test.describe('project lock', () => {
     await page.getByLabel('專案密碼').fill(PASSWORD);
     await page.getByRole('button', { name: '解鎖專案' }).click();
 
-    // Unlocked: the case form is reachable again.
-    await expect(page.getByLabel('案件名稱')).toBeVisible();
+    // Unlocked: the shell's tab strip is back. Since M5 it is only rendered
+    // for an open project, because a tab's title names a case.
+    await expect(page.getByRole('tab', { name: '專案總覽' })).toBeVisible();
   });
 
   test('keeps the unlock in an httpOnly cookie, and re-locks without it', async ({
@@ -98,7 +101,7 @@ test.describe('project lock', () => {
 
     // Still open after a reload: the unlock is a cookie, not page state.
     await page.goto(projectUrl);
-    await expect(page.getByLabel('案件名稱')).toBeVisible();
+    await expect(page.getByRole('tab', { name: '專案總覽' })).toBeVisible();
 
     const unlockCookies = (await context.cookies()).filter((cookie) =>
       cookie.name.startsWith('ef_unlock_'),

@@ -59,6 +59,13 @@ export async function requireUser(): Promise<Identity> {
  * A project the caller cannot read is reported as NOT_FOUND rather than
  * FORBIDDEN, so that project ids cannot be probed for existence
  * (docs/SECURITY.md T5).
+ *
+ * Deliberately **not** memoized per request, even though the shell, the tab
+ * state and the page each call it. Unlocking a project sets its cookie partway
+ * through a server action and then re-renders in the same request: a cached
+ * answer from before the cookie existed would report the project as still
+ * locked, and the shell would stay shut until a reload. An authorization check
+ * whose answer can change mid-request is not a candidate for caching.
  */
 export async function requireProjectMember(projectId: string): Promise<ProjectAccess> {
   assertUuid(projectId);
