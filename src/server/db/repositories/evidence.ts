@@ -106,3 +106,77 @@ export async function countEvidenceByStatus(
     return Object.fromEntries(rows.map((row) => [row.processing_status, row.n]));
   });
 }
+
+/**
+ * One evidence record with the document that carries its file.
+ *
+ * `storage_path` is absent here as everywhere: it is a private key and has no
+ * business in anything a page renders (docs/SECURITY.md T3).
+ */
+export interface EvidenceDetail {
+  id: string;
+  projectId: string;
+  workspaceId: string;
+  evidenceNumber: string;
+  title: string;
+  mimeType: string | null;
+  fileSize: number | null;
+  sha256: string | null;
+  documentId: string | null;
+  pageCount: number | null;
+  hasFile: boolean;
+}
+
+export async function readEvidenceDetail(
+  userId: string,
+  evidenceId: string,
+): Promise<EvidenceDetail | null> {
+  return withUser(userId, async (db) => {
+    const row = await db.maybeOne<{
+      id: string;
+      project_id: string;
+      workspace_id: string;
+      evidence_number: string;
+      title: string;
+      file_type: string | null;
+      file_size: string | number | null;
+      sha256: string | null;
+      document_id: string | null;
+      page_count: number | null;
+      has_file: boolean;
+    }>(
+      `select e.id,
+              e.project_id,
+              e.workspace_id,
+              e.evidence_number,
+              e.title,
+              e.file_type,
+              e.file_size,
+              e.sha256,
+              d.id as document_id,
+              e.page_count,
+              (e.storage_path is not null) as has_file
+         from evidence e
+         left join documents d
+           on d.evidence_id = e.id and d.kind = 'primary' and d.deleted_at is null
+        where e.id = $1 and e.deleted_at is null`,
+      [evidenceId],
+    );
+
+    if (!row) return null;
+
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      workspaceId: row.workspace_id,
+      evidenceNumber: row.evidence_number,
+      title: row.title,
+      mimeType: row.file_type,
+      fileSize: row.file_size === null ? null : Number(row.file_size),
+      sha256: row.sha256,
+      documentId: row.document_id,
+      pageCount: row.page_count,
+      hasFile: row.has_file,
+    };
+  });
+}

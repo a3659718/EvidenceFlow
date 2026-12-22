@@ -339,5 +339,41 @@
       "generic": "上傳失敗，請重試。"
     },
     "queueLabel": "本次上傳的檔案"
+  },
+  "viewer": {
+    "loading": "載入文件中…",
+    "loadFailed": "無法載入這份文件。",
+    "previousPage": "上一頁",
+    "nextPage": "下一頁",
+    "pageNumber": "頁碼",
+    "zoomIn": "放大",
+    "zoomOut": "縮小",
+    "pageShort": "PDF 第 {page} 頁",
+    "newHighlight": "新增高亮",
+    "selectToHighlight": "在文件上選取文字即可建立高亮。",
+    "saveHighlight": "儲存高亮",
+    "highlights": "高亮",
+    "noHighlights": "尚未有高亮。",
+    "citations": "引用",
+    "noCitations": "尚未建立引用。",
+    "cite": "建立引用",
+    "cited": "已引用",
+    "deleteHighlight": "刪除高亮",
+    "printedPageLabel": "印刷頁碼（選填）",
+    "printedPagePlaceholder": "例如：12、ii、A-3",
+    "printedPageHint": "文件上印的頁碼若與 PDF 實際頁次不同，引用會同時顯示兩者。",
+    "noViewerForType": "這種檔案型別（{type}）目前沒有內建檢視器,請下載後開啟。",
+    "colors": {
+      "amber": "黃色",
+      "green": "綠色",
+      "blue": "藍色",
+      "pink": "粉紅色"
+    },
+    "errors": {
+      "FORBIDDEN": "你沒有編輯這個專案的權限。",
+      "PROJECT_LOCKED": "此專案已上鎖。",
+      "NOT_FOUND": "找不到這筆資料。",
+      "VALIDATION_FAILED": "內容不符合規則。"
+    }
   }
 }

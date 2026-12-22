@@ -29,7 +29,10 @@ export type AuditAction =
   | 'project.deleted'
   | 'evidence.uploaded'
   | 'evidence.duplicate_rejected'
-  | 'evidence.downloaded';
+  | 'evidence.downloaded'
+  | 'annotation.created'
+  | 'annotation.deleted'
+  | 'citation.created';
 
 export interface AuditEntry {
   workspaceId?: string | null;

@@ -105,3 +105,56 @@
     }
   }
 }
+
+/* ---------------------------------------------------------------------------
+   PDF.js text layer
+
+   Only the rules the selectable text layer needs, written out rather than
+   importing pdfjs-dist/web/pdf_viewer.css — that file is the full viewer
+   application's stylesheet (toolbars, sidebars, its own dark mode) and would
+   fight this app's design tokens.
+
+   The spans are transparent and sit exactly over the rendered canvas, so the
+   browser's own selection works on real text instead of on a picture of it.
+   PDF.js reads `--total-scale-factor` but never sets it; the viewer component
+   does, from the current zoom.
+   --------------------------------------------------------------------------- */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  transform-origin: 0 0;
+  forced-color-adjust: none;
+  /* The layer is invisible; `only light` stops a dark theme recolouring it. */
+  color-scheme: only light;
+}
+
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--total-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x));
+}
+
+.textLayer .markedContent {
+  display: contents;
+}
+
+/* The selection itself must be visible even though the text is not. */
+.textLayer ::selection {
+  background: color-mix(in srgb, var(--color-primary) 35%, transparent);
+}

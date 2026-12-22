@@ -1,4 +1,5 @@
 import { Download, FileX2 } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import type { EvidenceSummary } from '@/shared/types/evidence';
@@ -27,7 +28,13 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(1)} ${units[unit]}`;
 }
 
-export function EvidenceTable({ evidence }: { evidence: EvidenceSummary[] }) {
+export function EvidenceTable({
+  evidence,
+  projectId,
+}: {
+  evidence: EvidenceSummary[];
+  projectId: string;
+}) {
   const t = useTranslations('evidence');
 
   if (evidence.length === 0) {
@@ -55,7 +62,12 @@ export function EvidenceTable({ evidence }: { evidence: EvidenceSummary[] }) {
                 {item.evidenceNumber}
               </td>
               <td className="py-2.5 pr-4">
-                <span className="text-text">{item.title}</span>
+                <Link
+                  href={`/projects/${projectId}/evidence/${item.id}`}
+                  className="text-text underline-offset-4 hover:underline"
+                >
+                  {item.title}
+                </Link>
                 {/*
                   Evidence rows can exist before a file does. Saying so is the
                   point: a row with no file is not a document you can open.

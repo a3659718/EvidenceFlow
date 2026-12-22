@@ -47,7 +47,8 @@
 - PGlite 測試環境：套用真實 migration 後以 `authenticated` 角色直接查資料庫
 - **DoD 達成**：`npm run test:security` 通過，涵蓋租戶隔離、專案鎖定、檢索外洩、seed 正確性
 - M3 追加 `0014`：修正 `insert ... returning` 被 SELECT policy 拒絕（PostgREST 一律加 RETURNING，雲端同樣受影響）
-- M5 追加 `0016`：讓軟刪除成為可能（SELECT policy 會套用在 UPDATE 的**新資料列**上），並讓已刪除專案的內容對所有人消失
+- M7 追加 `0017`:同一個錯誤的第三次 —— 0012 產生的 29 張專案層資料表 SELECT policy 都以 `deleted_at is null` 結尾,使得**所有**資料表的軟刪除都無法執行
+- M5 追加 `0016`:讓軟刪除成為可能（SELECT policy 會套用在 UPDATE 的**新資料列**上），並讓已刪除專案的內容對所有人消失
 - M4 追加 `0015`：`app.is_project_unlocked()` 改為同時檢查請求送出的解鎖 token 與閒置時間；新增 `app.presented_unlock_tokens()`、`app.revoke_unlock_sessions()` 與 `projects_lock_requires_password` trigger
 
 **M2b — 認證流程 ⬜ 需要 Supabase 專案**
@@ -94,11 +95,14 @@
 - **DoD 達成**：200 項 vitest + 58 項 Playwright 通過；批次上傳中單一檔案失敗不影響其餘；重複檔不重複儲存
 - **未完成**：Signed URL 直傳（需 Supabase Storage，M2b 之後）；清單虛擬化、篩選、排序、標籤、metadata 編輯、證據↔案件關聯介面（延到 M7 一併處理）；病毒掃描（Phase 5）
 
-### M7 — PDF Viewer 與引用（約 1.5 週）
-- PDF.js viewer（翻頁、縮放、縮圖、文字選取、頁內搜尋、頁碼跳轉）
-- 高亮／註解（不覆寫原檔）、由選取建立引用／實體／事件／AI 提問
-- `pdf_page` 與 `printed_page` 分別記錄；引用可點擊跳轉
-- **DoD**：引用跳轉定位正確；原始檔雜湊在註解後不變
+### M7 — PDF Viewer 與引用 ✅ 已完成
+- PDF.js 檢視器:翻頁、縮放、頁碼跳轉、**可選取的文字層**(高亮來自真實選取,不是拉方框)
+- 高亮座標以 **PDF user space** 儲存(原點左下、1/72 吋),不是螢幕像素 —— 否則在筆電上畫的高亮,換手機或換縮放就會落在別處
+- 由高亮建立引用;**引用的 quote 從儲存的高亮讀取,不接受呼叫端傳入**
+- `pdf_page` 與 `printed_page` 分別記錄,兩者不同時標籤同時顯示;點引用跳轉到該頁
+- 沙箱:不渲染 annotation layer(那是 JS 與連結動作的所在)、`enableXfa: false`、不載入任何外部資源、worker 自本站提供
+- **DoD 達成**:原始檔雜湊在註解後不變(直接比對磁碟位元組與上傳時記錄的 sha256);215 項 vitest + 66 項 Playwright 通過
+- **未完成**:縮圖、頁內搜尋、由選取建立實體／事件／AI 提問(需 M9 以後);非 PDF 型別沒有內建檢視器(介面明說並提供下載)
 
 ### M8 — 文件處理管線（約 1 週）
 - Job queue（`FOR UPDATE SKIP LOCKED`）、狀態機、進度、取消、重試、批次

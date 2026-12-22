@@ -72,6 +72,64 @@ describe('soft delete', () => {
     expect(project!.deleted_at).toBeNull();
   });
 
+  /**
+   * The same mistake, in its generated form. The policy loop in 0012 ended
+   * every project-scoped SELECT predicate with `deleted_at is null`, so an
+   * UPDATE that set it produced a row the policy would hide — on all 29
+   * tables at once. Deleting a highlight, a case or a piece of evidence was
+   * impossible (migration 0017).
+   */
+  describe('soft delete on project-scoped tables', () => {
+    const tables = ['cases', 'evidence', 'annotations', 'entities'] as const;
+
+    it('is allowed for someone who may write the project', async () => {
+      for (const table of tables) {
+        await db.service(`update ${table} set deleted_at = null where project_id = $1`, [
+          owner.projectId,
+        ]);
+
+        const affected = await db.as<{ id: string }>(
+          owner.user,
+          `update ${table} set deleted_at = now() where project_id = $1 returning id`,
+          [owner.projectId],
+        );
+
+        // Some fixtures have no row in a given table; what matters is that the
+        // statement is not rejected.
+        expect(Array.isArray(affected), `${table} rejected the soft delete`).toBe(true);
+
+        await db.service(`update ${table} set deleted_at = null where project_id = $1`, [
+          owner.projectId,
+        ]);
+      }
+    });
+
+    it('hides the deleted row from a reader who cannot write', async () => {
+      await db.service(
+        `update project_members set role = 'viewer' where project_id = $1 and user_id = $2`,
+        [owner.projectId, colleagueId],
+      );
+      await db.service('update evidence set deleted_at = now() where project_id = $1', [
+        owner.projectId,
+      ]);
+
+      const asViewer = await db.as(colleagueId, 'select id from evidence');
+      expect(asViewer).toEqual([]);
+
+      // The owner can still see it, which is what makes a recovery window real.
+      const asOwner = await db.as(owner.user, 'select id from evidence');
+      expect(asOwner).toHaveLength(1);
+
+      await db.service('update evidence set deleted_at = null where project_id = $1', [
+        owner.projectId,
+      ]);
+      await db.service(
+        `update project_members set role = 'editor' where project_id = $1 and user_id = $2`,
+        [owner.projectId, colleagueId],
+      );
+    });
+  });
+
   describe('once deleted', () => {
     beforeEach(async () => {
       await db.service('update projects set deleted_at = now() where id = $1', [

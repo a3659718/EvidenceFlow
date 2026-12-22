@@ -51,7 +51,7 @@ export default async function ProjectEvidencePage({ params }: PageProps) {
 
       <Card>
         <CardBody>
-          <EvidenceTable evidence={view.items} />
+          <EvidenceTable evidence={view.items} projectId={projectId} />
         </CardBody>
       </Card>
     </div>

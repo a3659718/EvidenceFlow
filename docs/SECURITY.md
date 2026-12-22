@@ -32,7 +32,7 @@
 | T6 | **AI 幻覺引用** | 捏造頁碼或金額 | Citation Validator（chunk id 必須存在於本次 context）；引用由 metadata 生成 | `tests/ai/citation-integrity.spec.ts` |
 | T7 | **向量庫繞過隔離** | 語意檢索回傳他人 chunk | embeddings 存於同一 PG，受 RLS；檢索函式內含 `can_access_project` | `search_chunks` 跨租戶測試 |
 | T8 | **密碼暴力破解** | 針對專案密碼連續嘗試 | Argon2id（m=19456, t=2, p=1）；per-(user, project) 限制：15 分鐘內 5 次後連正確密碼也拒絕；**解鎖、變更密碼、移除密碼三個表單共用同一個計數器**（三者都要求當前密碼，都是同一種猜測）；每次失敗寫 audit。**尚未實作**：per-IP 限制、指數退避、通知（見 KNOWN_ISSUES K14） | `tests/integration/server-stack.test.ts`、`tests/security/password-hashing.test.ts` |
-| T9 | **惡意檔案上傳** | PDF 內嵌 JS、偽裝副檔名、zip bomb | **已實作**：magic bytes 決定型別且副檔名必須相符、白名單（PDF/PNG/JPEG/WebP/TXT/MD，不含 Office zip 容器）、大小上限、儲存鍵由伺服器產生不取自檔名、下載一律 `attachment` + `nosniff` + `sandbox` CSP。**未實作**：病毒掃描、PDF.js 沙箱（隨 M7 的檢視器） | `unit/accepted-types.test.ts`、`integration/evidence-upload.test.ts`、`e2e/evidence-upload.spec.ts` |
+| T9 | **惡意檔案上傳** | PDF 內嵌 JS、偽裝副檔名、zip bomb | **已實作**：magic bytes 決定型別且副檔名必須相符、白名單（PDF/PNG/JPEG/WebP/TXT/MD，不含 Office zip 容器）、大小上限、儲存鍵由伺服器產生不取自檔名、下載一律 `attachment` + `nosniff` + `sandbox` CSP。**M7 已實作**：PDF.js 沙箱（不渲染 annotation layer、`enableXfa: false`、不載入外部資源、worker 自本站提供）。**未實作**：病毒掃描 | `unit/accepted-types.test.ts`、`integration/evidence-upload.test.ts`、`e2e/evidence-upload.spec.ts` |
 | T10 | **XSS** | 文件文字或實體名稱含 `<script>` | React 預設跳脫；禁用 `dangerouslySetInnerHTML`（Markdown 經 `rehype-sanitize`）；嚴格 CSP | lint 規則 + e2e |
 | T11 | **CSRF** | 第三方站觸發狀態變更 | SameSite cookie、`x-ef-csrf` double-submit、僅接受 JSON content-type | API 測試 |
 | T12 | **SQL Injection** | 搜尋字串注入 | 全面參數化查詢；FTS 使用 `websearch_to_tsquery` 綁定參數；不組字串 SQL | 注入樣本測試 |
@@ -133,6 +133,22 @@ gate:   app.is_project_unlocked()（migration 0015）—— 在資料庫，不�
 其他已實作的控制：儲存鍵為 `workspace/project/uuid`，由伺服器產生，**絕不取自上傳的檔名**（檔名是攻擊者可控的文字，讓它進入路徑就是 `../../` 的由來）；讀取時再次以樣式驗證鍵並確認解析後的路徑沒有離開檔案目錄；回應固定 `Content-Disposition: attachment`、`X-Content-Type-Options: nosniff`、`Content-Security-Policy: default-src 'none'; sandbox`、`Cache-Control: no-store, private`。
 
 > 路由處理器**沒有** Next.js 給 server action 的 Origin 檢查。上傳路由自己做（`src/server/http.ts`）；少了它就是一個披著 API 外衣的 CSRF 漏洞。
+
+#### M7 補充：PDF 檢視器的沙箱
+
+PDF 是來自外部的文件,可以挾帶 JavaScript、嵌入檔案、外部參照與表單。PDF.js 有能力執行這些,所以每一項都被關掉,而不是假設它們不存在:
+
+| 控制 | 作法 |
+|---|---|
+| 不執行文件內的 JavaScript | **不渲染 annotation layer** —— 連結動作與 JS 動作都在那一層,不畫出來就沒有東西可按、沒有東西會跑 |
+| 不執行 XFA 表單 | `enableXfa: false`(XFA 是第二套可程式化的表單引擎) |
+| 不載入外部資源 | 位元組由 `fetch` 取得後以 `data` 傳入,worker 沒有 URL 可解析;`useSystemFonts: false`、`disableAutoFetch`、`disableStream` |
+| 不自外站取得解析器 | worker 由 bundler 解析並由本站提供。一個會去別人伺服器拿自己解析器的檢視器,等於把那台伺服器納入本應用程式的信任邊界 |
+| 解析不在主執行緒 | PDF.js worker;格式錯誤的檔案拖住的是那條執行緒,不是頁面 |
+
+> §3.3 原本要求 `isEvalSupported: false`。**那個選項在 PDF.js 6 已經不存在** —— 以 `eval` 編譯字型與圖樣的路徑被上游整個移除了(已確認:字串不出現在出貨的 bundle 中)。設一個不存在的選項會看起來像一道控制,實際上什麼都不是。
+
+**原始檔不被修改。** 高亮與引用是文件旁邊的資料列,不是對檔案的編輯;`tests/integration/annotations.test.ts` 直接比對註解前後磁碟上的位元組與雜湊。
 
 ### 3.4 Content Security Policy
 

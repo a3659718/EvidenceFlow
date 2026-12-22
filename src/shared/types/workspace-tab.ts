@@ -13,7 +13,15 @@ import { z } from 'zod';
  * `timeline`, `graph`, `matrix`, `board` and `report` tabs arrive with the
  * features themselves (M8 onwards).
  */
-export const TAB_TYPES = ['overview', 'cases', 'case', 'evidence', 'security', 'settings'] as const;
+export const TAB_TYPES = [
+  'overview',
+  'cases',
+  'case',
+  'evidence',
+  'document',
+  'security',
+  'settings',
+] as const;
 
 export type TabType = (typeof TAB_TYPES)[number];
 

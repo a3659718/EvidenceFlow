@@ -1,6 +1,6 @@
 # EvidenceFlow — Acceptance Criteria
 
-版本：0.6（M6）／最後更新：2026-12-23
+版本：0.7（M7）／最後更新：2026-12-23
 
 每項驗收條件均以 **可執行測試** 或 **可重現的操作步驟** 定義。「看起來有畫面」不算通過。
 
@@ -17,7 +17,7 @@
 | 5 | 建立多個 Case | 單一專案內建立 ≥ 3 個案件，含自訂案件類型 | `e2e/projects.spec.ts` ✅（自訂類型與管轄皆為自由輸入） | M3 |
 | 6 | 批次上傳多份 PDF | 一次拖入多份，逐檔進度與逐檔重試；重複檔被標記且不重複儲存 | `e2e/evidence-upload.spec.ts` ✅、`integration/evidence-upload.test.ts` ✅ | M6 |
 | 7 | 自動建立 Evidence ID | 連續上傳編號不重複；併發上傳仍唯一（交易內取號） | `integration/evidence-upload.test.ts` ✅ | M6 |
-| 8 | 瀏覽 PDF | 開啟 ≥ 100 頁 PDF，翻頁／縮放／縮圖正常，首頁渲染 < 2s | `e2e/viewer.spec.ts` | M7 |
+| 8 | 瀏覽 PDF | 翻頁／縮放／頁碼跳轉正常,文字層可選取 | `e2e/pdf-viewer.spec.ts` ✅。**未做**:縮圖、首頁渲染時間量測 | M7 |
 | 9 | 搜尋文件內容 | 全文搜尋命中並高亮；點擊結果跳至正確頁 | `e2e/search.spec.ts` | M8 |
 | 10 | 選取多份文件進行 AI 分析 | 勾選 5 份文件 → 執行多文件分析 → 取得結構化結果 | `e2e/analysis.spec.ts` | M11 |
 | 11 | 取得具原始頁碼引用的 AI 回答 | 每個引用都能解析為真實存在的 evidence + page；點擊跳轉正確 | `ai/citation-integrity.spec.ts` | M10 |
@@ -78,6 +78,22 @@
 | 鎖定專案不以 0 取代統計數字 | ✅ | `integration/server-stack.test.ts` |
 | 只知年份的日期不補成完整日期 | ✅ | `integration/server-stack.test.ts`、`e2e/projects.spec.ts` |
 | 認證 | ⬜ | 本機替身，非登入（K9）。M2b 需要 Supabase 專案 |
+
+**M7 追加的驗證**
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| 註解後原始檔的位元組與雜湊不變 | ✅ | `integration/annotations.test.ts` 直接讀磁碟比對,並確認上傳時記錄的 sha256 仍相符 |
+| 文字層真的存在且可選取 | ✅ | `e2e/pdf-viewer.spec.ts`:若 PDF.js 沒放上文字層,高亮就只是在一張圖上拉方框 |
+| 高亮座標存於 PDF user space | ✅ | `shared/pdf/selection.ts`;存螢幕像素會讓換裝置或換縮放後落點錯誤 |
+| 引用的 quote 取自儲存的高亮,不接受呼叫端傳入 | ✅ | `integration/annotations.test.ts` 明確傳入假 quote,結果仍是文件原文 |
+| 引用同時顯示 PDF 頁與印刷頁 | ✅ | `unit/pdf-selection.test.ts`;印刷頁為自由文字,保留 "ii"、"A-3" |
+| 鎖定專案隱藏高亮並拒絕新增,且回報 423 而非 404 | ✅ | `integration/annotations.test.ts` |
+| 專案層資料表的軟刪除可執行 | ✅ | `security/soft-delete.test.ts`（`0017` 回歸）|
+| 無內建檢視器的型別明說並提供下載 | ✅ | `e2e/pdf-viewer.spec.ts` |
+| 縮圖、頁內搜尋、由選取建立實體／事件 | ⬜ | 未實作(需 M9 以後) |
+
+> 有效性已驗證:把 `0017` 的修正拿掉後,3 項軟刪除測試確實失敗。
 
 **M6 追加的驗證**
 

@@ -94,7 +94,7 @@ export default async function CasePage({ params }: PageProps) {
           {view.evidence.length === 0 ? (
             <p className="text-sm text-text-muted">{t('noLinkedEvidence')}</p>
           ) : (
-            <EvidenceTable evidence={view.evidence} />
+            <EvidenceTable evidence={view.evidence} projectId={projectId} />
           )}
         </CardBody>
       </Card>

@@ -964,6 +964,24 @@ and s.token_hash = any (app.presented_unlock_tokens())
 
 ---
 
+## 6.4 Migration 0017 — 同一個錯誤的第三次
+
+`0014` 在 INSERT + RETURNING 上發現它,`0016` 在 `projects` 的 UPDATE 上發現它,而這是它**被產生出來**的形式:`0012` 的政策迴圈為 29 張專案層資料表產生 SELECT policy,每一條都以 `deleted_at is null` 結尾。於是
+
+```sql
+update annotations set deleted_at = now() where id = $1
+```
+
+產生的正是該 policy 會隱藏的資料列,被拒絕 —— **所有 29 張表同時如此**。刪除一個高亮、一個案件、一筆證據,全都做不到。
+
+> **policy 中對可變欄位的條件,限制的不只是能讀到什麼,也限制了 UPDATE 能產生什麼。**
+>
+> 這條規則現在在這份文件裡出現第三次,因為它被違反了三次。任何被 policy 檢查的欄位,都可能是應用程式改不動的欄位;而在一個迴圈裡產生政策,等於把這個錯誤一次複製 29 份。
+
+修法與 `0016` 一致:軟刪除的資料列對**可寫入該專案的人**仍然可見,對其他人消失。可寫入的人正是可能刪掉它、也最可能需要救回它的人;而所有應用程式查詢本來就自己過濾 `deleted_at is null`,所以不會有任何已刪除內容因此跑出來。
+
+---
+
 ## 7. RLS 的驗證方式
 
 政策本身由 `tests/security/` 以 **PGlite**（在 Node 行程內執行的真實 PostgreSQL）驗證：套用真正的 migration，再以 `authenticated` 角色直接查資料庫，完全繞過應用程式。這代表測試檢驗的是政策，而不是 API 的檢查邏輯。
@@ -980,7 +998,8 @@ npm run test:security
 | `tenant-isolation.test.ts` | User A 無法讀、改、刪 User B 的 workspace／project／case／evidence／chunk／embedding；無法自行加入他人專案或工作空間；無法讀取密碼雜湊與他人解鎖工作階段 |
 | `project-lock.test.ts` | 鎖定專案僅列出專案本身，所有內容表與檢索函式回傳空集合；寫入被拒；過期／已撤銷／閒置逾時的解鎖工作階段無效；**未出示 token、出示錯誤 token、出示儲存的 hash 一律無效**；A 的解鎖不會讓 B 也看得到；無法把專案標記為鎖定但不設密碼 |
 | `password-hashing.test.ts` | 專案密碼為 Argon2id 且參數符合 OWASP；每次雜湊有不同 salt；損毀的雜湊讀作密碼錯誤；解鎖 token 的熵與雜湊儲存 |
-| `soft-delete.test.ts` | 擁有者可以軟刪除自己的專案（`0016` 的回歸測試）；非擁有者的 UPDATE 靜靜地不生效；刪除後專案資料列僅擁有者可見、內容對所有人消失、回復後內容回來 |
+| `soft-delete.test.ts` | 擁有者可以軟刪除自己的專案（`0016` 的回歸測試）；非擁有者的 UPDATE 靜靜地不生效；刪除後專案資料列僅擁有者可見、內容對所有人消失、回復後內容回來；**專案層資料表的軟刪除可執行,且刪除的資料列只有可寫入者看得到**（`0017` 的回歸測試） |
+| `annotations.test.ts`（整合） | 註解後原始檔的位元組與雜湊不變；引用的 quote 取自儲存的高亮而非呼叫端；鎖定專案隱藏高亮並拒絕新增 |
 | `workspace-tabs.test.ts` | 分頁資料列只有本人可讀；不能代寫他人的資料列；不能指向非成員的工作區；`anon` 無任何權限 |
 | `search-leakage.test.ts` | 全文與語意檢索都只回傳可存取專案的 chunk；傳入他人 project_id 只會縮小範圍，不會擴大 |
 | `seed.test.ts` | 範例資料為虛構、可重複執行、同一證據跨案件不複製、年度精確度不被補齊 |

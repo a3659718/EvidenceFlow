@@ -339,5 +339,41 @@
       "generic": "The upload failed. Try again."
     },
     "queueLabel": "Files in this upload"
+  },
+  "viewer": {
+    "loading": "Loading the document…",
+    "loadFailed": "That document could not be loaded.",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "pageNumber": "Page number",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "pageShort": "PDF p.{page}",
+    "newHighlight": "New highlight",
+    "selectToHighlight": "Select text in the document to highlight it.",
+    "saveHighlight": "Save highlight",
+    "highlights": "Highlights",
+    "noHighlights": "No highlights yet.",
+    "citations": "Citations",
+    "noCitations": "No citations yet.",
+    "cite": "Cite",
+    "cited": "Cited",
+    "deleteHighlight": "Delete highlight",
+    "printedPageLabel": "Printed page number (optional)",
+    "printedPagePlaceholder": "e.g. 12, ii, A-3",
+    "printedPageHint": "When the number printed on the page differs from the PDF page, the citation shows both.",
+    "noViewerForType": "There is no built-in viewer for this file type ({type}) yet. Download it to open it.",
+    "colors": {
+      "amber": "Amber",
+      "green": "Green",
+      "blue": "Blue",
+      "pink": "Pink"
+    },
+    "errors": {
+      "FORBIDDEN": "You do not have permission to edit this project.",
+      "PROJECT_LOCKED": "This project is locked.",
+      "NOT_FOUND": "That record was not found.",
+      "VALIDATION_FAILED": "That input is not valid."
+    }
   }
 }
