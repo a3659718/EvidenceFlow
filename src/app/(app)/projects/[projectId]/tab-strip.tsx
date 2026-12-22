@@ -2,6 +2,8 @@
 
 import { MoreHorizontal, Pin, Plus, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
 import { useTabNavigation, useTabsApi, useTabsStore } from './tabs-provider';
@@ -15,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { cn } from '@/shared/utils/cn';
+import { appRoute } from '@/shared/utils/route';
 
 /**
  * The tab strip.
@@ -32,6 +35,13 @@ import { cn } from '@/shared/utils/cn';
  *
  * Ordering is by drag or by Alt+Shift+Arrow, so reordering is not
  * mouse-only (docs/UI_WIREFRAME.md §8).
+ *
+ * The strip is a **navigation landmark of links**, not an ARIA `tablist`.
+ * `tablist`/`tab` describes controls that swap panels within one page and
+ * requires each tab to own a `tabpanel`; these navigate to routes and own
+ * nothing. Announcing them as tabs would promise a relationship to a screen
+ * reader that does not exist, so they are what they actually are: links, with
+ * `aria-current` marking the one you are on.
  */
 export function TabStrip({ sections }: { sections: { label: string; href: string }[] }) {
   const t = useTranslations('tabs');
@@ -40,6 +50,7 @@ export function TabStrip({ sections }: { sections: { label: string; href: string
   const locked = useTabsStore((state) => state.locked);
   const store = useTabsApi();
   const navigation = useTabNavigation();
+  const pathname = usePathname();
   const dragged = useRef<string | null>(null);
 
   if (locked) return null;
@@ -48,8 +59,7 @@ export function TabStrip({ sections }: { sections: { label: string; href: string
 
   return (
     <div className="flex items-stretch gap-1 border-b border-border bg-surface px-2">
-      <div
-        role="tablist"
+      <nav
         aria-label={t('listLabel')}
         // Horizontally scrollable rather than wrapping: on a phone the strip
         // is swiped, and a wrapping strip would push the content down.
@@ -81,11 +91,9 @@ export function TabStrip({ sections }: { sections: { label: string; href: string
                 : 'border-transparent hover:border-border-strong',
             )}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab.id === activeTabId}
-              onClick={() => navigation.go(tab.id)}
+            <Link
+              href={appRoute(tab.href)}
+              aria-current={tab.href === pathname ? 'page' : undefined}
               className={cn(
                 'flex max-w-48 items-center gap-1.5 truncate rounded-[var(--radius-sm)] px-2 py-2 text-xs',
                 tab.id === activeTabId ? 'text-text' : 'text-text-muted hover:text-text',
@@ -93,7 +101,7 @@ export function TabStrip({ sections }: { sections: { label: string; href: string
             >
               {tab.pinned ? <Pin aria-hidden className="size-3 shrink-0" /> : null}
               <span className="truncate">{tab.title}</span>
-            </button>
+            </Link>
 
             {/*
               A pinned tab keeps its close button: pinning protects it from
@@ -109,7 +117,7 @@ export function TabStrip({ sections }: { sections: { label: string; href: string
             </button>
           </div>
         ))}
-      </div>
+      </nav>
 
       <div className="flex shrink-0 items-center gap-1 py-1">
         <DropdownMenu>
@@ -119,9 +127,14 @@ export function TabStrip({ sections }: { sections: { label: string; href: string
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {/*
+              A Link, not a bare <a>: an <a> is a full page load, which throws
+              away the client router's state and re-downloads the app to open a
+              tab that is one client-side navigation away.
+            */}
             {sections.map((section) => (
               <DropdownMenuItem key={section.href} asChild>
-                <a href={section.href}>{section.label}</a>
+                <Link href={appRoute(section.href)}>{section.label}</Link>
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>

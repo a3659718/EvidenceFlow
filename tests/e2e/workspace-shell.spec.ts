@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createProject, openProjectSection, sectionCount } from './helpers';
+import { createProject, openProjectSection, sectionCount, tab, tabStrip } from './helpers';
 
 /**
  * The project workspace shell against a production build.
@@ -43,45 +43,38 @@ test.describe('workspace shell', () => {
     expect(await sectionCount(page, /證據/)).toContain('0');
 
     await openProjectSection(page, /案件/);
-    await expect(page.getByRole('tab', { name: '案件' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await expect(page.getByRole('tab', { name: '專案總覽' })).toHaveAttribute(
-      'aria-selected',
-      'false',
-    );
+    await expect(tab(page, '案件')).toHaveAttribute('aria-current', 'page');
+    // React omits the attribute entirely when it is undefined, so the inactive
+    // tab has no aria-current at all rather than aria-current="false".
+    await expect(tab(page, '專案總覽')).not.toHaveAttribute('aria-current');
 
     await openProjectSection(page, /證據/);
-    await expect(page.getByRole('tab', { name: '證據' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(tab(page, '證據')).toHaveAttribute('aria-current', 'page');
 
     // Four distinct tabs — overview, cases, the case opened by addCase, and
     // evidence — and going back to one selects it rather than opening a fifth.
-    const before = await page.getByRole('tab').count();
-    await page.getByRole('tab', { name: '案件', exact: true }).click();
+    const before = await tabStrip(page).getByRole('link').count();
+    await tab(page, '案件').click();
     await expect(page).toHaveURL(/\/cases$/);
-    await expect(page.getByRole('tab')).toHaveCount(before);
+    await expect(tabStrip(page).getByRole('link')).toHaveCount(before);
   });
 
   test('restores the tabs after a reload', async ({ page }) => {
     await createProject(page, `E2E Reload ${Date.now()}`);
 
     await openProjectSection(page, /案件/);
-    await expect(page.getByRole('tab', { name: '案件' })).toBeVisible();
+    await expect(tab(page, '案件')).toBeVisible();
     await openProjectSection(page, /證據/);
-    await expect(page.getByRole('tab', { name: '證據' })).toBeVisible();
+    await expect(tab(page, '證據')).toBeVisible();
 
     const url = page.url();
     await page.reload();
 
     // The arrangement came back from storage, not from the URL alone: the
     // other two tabs are still there.
-    await expect(page.getByRole('tab', { name: '專案總覽' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: '案件' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: '證據' })).toBeVisible();
+    await expect(tab(page, '專案總覽')).toBeVisible();
+    await expect(tab(page, '案件')).toBeVisible();
+    await expect(tab(page, '證據')).toBeVisible();
     expect(page.url()).toBe(url);
   });
 
@@ -89,11 +82,11 @@ test.describe('workspace shell', () => {
     await createProject(page, `E2E Close ${Date.now()}`);
 
     await openProjectSection(page, /案件/);
-    await expect(page.getByRole('tab', { name: '案件' })).toBeVisible();
+    await expect(tab(page, '案件')).toBeVisible();
 
     await page.getByRole('button', { name: '關閉「案件」' }).click();
 
-    await expect(page.getByRole('tab', { name: '案件' })).toHaveCount(0);
+    await expect(tab(page, '案件')).toHaveCount(0);
     // The page followed the strip rather than staying on a closed tab's route.
     await expect(page).not.toHaveURL(/\/cases$/);
   });
@@ -117,7 +110,7 @@ test.describe('workspace shell', () => {
     await page.getByRole('link', { name }).click();
 
     await expect(page.getByRole('heading', { name: '此專案已上鎖' })).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(0);
+    await expect(tabStrip(page)).toHaveCount(0);
   });
 });
 

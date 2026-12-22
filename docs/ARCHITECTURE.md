@@ -150,6 +150,30 @@ src/
 
 ---
 
+## 3.1 伺服器層的四個環
+
+```text
+app（HTTP、React、server actions）
+  └── services（規則：組合 guard 與 repository，決定「可不可以」與「接下來做什麼」）
+        ├── guards（授權：你是誰、你是不是成員、專案開著嗎）
+        └── db/repositories（SQL：只有查詢，沒有規則，沒有授權）
+              └── db（連線、交易、序列化佇列）
+```
+
+**只能往內指**。這不是慣例而已，`eslint.config.mjs` 會擋下：
+
+| 規則 | 擋住什麼 |
+|---|---|
+| repository 不得 import `@/server/services/*` | SQL 層回頭呼叫規則層，會讓「這段查詢到底套了哪些規則」無法靠閱讀得知 |
+| repository 不得 import `@/server/guards` | 授權散到最內層，就不可能再回答「哪些路徑檢查過權限」 |
+| repository 不得 import `next/headers`、`next/navigation` | 最內層不該知道有 HTTP 請求這回事 |
+| `src/server/**` 不得 import `@/app/*` | 相依方向顛倒 |
+| `src/server/**` 不得 import `@/shared/ui/*`、`@/shared/stores/*` | 伺服器層不該認識元件與前端 store；共用的是 `@/shared/types` 的型別 |
+
+> flat config 的陷阱：同一條規則名稱，**最後一個符合的設定會整個取代前面的，不會合併**。因此 repository 的設定必須排在 `src/server/**` 之後，而且要把共通的樣式一起列進去。第一版寫反了，規則靜靜地沒有生效 —— 加規則之後一定要故意違反一次確認它會叫。
+
+---
+
 ## 4. 請求授權管線（每一個 API 都要走完）
 
 ```mermaid
@@ -282,6 +306,15 @@ Query → (1) 權限過濾：只取使用者可讀且已解鎖的 project/case/e
 
 分頁由頁面自己註冊（`<RegisterTab>`），不是由 layout 從 URL 推測：只有頁面知道自己的標題該是「案件：借款返還請求」。
 
+### 檔案配置
+
+| 檔案 | 負責 |
+|---|---|
+| `@/shared/stores/workspace-tabs` | 分頁本身的規則（開、關、固定、排序、上限）。不碰 React、網路或儲存，所以可以單獨測試 |
+| `tabs-provider.tsx` | 把 store 接上 React 樹 |
+| `use-tab-persistence.ts` | 把 store 接上 IndexedDB 與伺服器 —— 所有時序陷阱集中在這裡 |
+| `register-tab.tsx` | 頁面宣告自己的分頁，以及分頁的導航 |
+
 ### 持久化
 
 | 層 | 時機 | 用途 |
@@ -290,6 +323,8 @@ Query → (1) 權限過濾：只取使用者可讀且已解鎖的 project/case/e
 | `workspace_tabs` 資料列 | 10 秒 debounce，加上頁面隱藏時 flush | 跨裝置還原；清除網站資料後仍在 |
 
 載入時比較兩者的時間戳，**較新者勝**——伺服器端渲染無從得知這個瀏覽器離線時做了什麼，所以不預設哪一邊權威。
+
+分頁數上限（24）是**不變量**，由 store 在每次變更後強制。這點很容易被當成小事：伺服器以 `.max(MAX_TABS)` 驗證存進來的內容，所以一個「有可能超過上限」的 store，會走到一個**之後每一次同步都被拒絕**的狀態，而唯一的徵兆只是 console 的一行警告 —— 使用者的分頁配置從此靜靜地不再被儲存。釘選保護分頁不被「關閉其他」關掉，但不保護它不受上限約束，否則全部釘選就能突破上限。
 
 兩個實作上的陷阱，都已經踩過並修掉：
 

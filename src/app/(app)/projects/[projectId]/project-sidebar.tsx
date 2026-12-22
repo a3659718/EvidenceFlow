@@ -8,6 +8,7 @@ import { useCallback, useRef, type ReactNode } from 'react';
 
 import { usePersistentFlag } from '@/shared/hooks/use-persistent-flag';
 import { Button } from '@/shared/ui/button';
+import { appRoute } from '@/shared/utils/route';
 import { cn } from '@/shared/utils/cn';
 
 export interface SidebarSection {
@@ -124,7 +125,7 @@ function SidebarLink({
 
   return (
     <Link
-      href={section.href as never}
+      href={appRoute(section.href)}
       /*
         Every sidebar link is on screen at once, so the default would prefetch
         the whole project the moment it renders — six server renders, each

@@ -57,3 +57,18 @@ export async function createProject(page: Page, name: string) {
   await page.getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
+
+/**
+ * The open-tabs strip.
+ *
+ * Its entries are links in a navigation landmark, not ARIA tabs: they navigate
+ * to routes and own no tabpanel, so calling them tabs would describe a
+ * relationship to a screen reader that does not exist.
+ */
+export function tabStrip(page: Page) {
+  return page.getByRole('navigation', { name: '開啟的分頁' });
+}
+
+export function tab(page: Page, name: string | RegExp) {
+  return tabStrip(page).getByRole('link', { name });
+}

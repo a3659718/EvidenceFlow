@@ -46,7 +46,7 @@
 | S4 | 修改 URL 或 request body 中的 id 無法繞過權限 | `security/tenant-isolation.test.ts` |
 | S5 | 過期或跨租戶的 signed URL 無法使用；匿名存取 private bucket 回 403 | `security/signed-url.spec.ts` |
 | S6 | 未授權文件不出現在全文／語意搜尋與 AI context 中 | `security/search-leakage.test.ts` |
-| S7 | 解鎖暴力破解受 rate limit 與帳號鎖定保護 | `integration/server-stack.test.ts`（per-user 限制）；per-IP 限制待實作 |
+| S7 | 解鎖暴力破解受 rate limit 與帳號鎖定保護 | `integration/server-stack.test.ts`：解鎖與變更密碼兩條路徑都受限；per-IP 限制待實作 |
 | S8 | 惡意文件中的指令無法改變 AI 行為或資料範圍 | `security/prompt-injection.spec.ts` |
 | S9 | 偽裝副檔名／超大檔／非白名單型別被拒 | `security/upload-validation.spec.ts` |
 | S10 | 文件內容、密碼、token 不出現在任何 log | `security/log-redaction.spec.ts` |

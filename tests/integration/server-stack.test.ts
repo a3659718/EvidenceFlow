@@ -62,6 +62,45 @@ afterAll(async () => {
   await db.close();
 });
 
+/**
+ * The local driver is one PGlite connection behind a serial queue, so a helper
+ * called from inside another helper's callback waits for a queue position that
+ * cannot come until it returns. That is a deadlock, and a deadlock in a queue
+ * every request shares stops the whole server with no error anywhere.
+ */
+describe('database helpers', () => {
+  it('refuses to nest one helper inside another', async () => {
+    await expect(
+      withUser(localUserId, async () => {
+        await withUser(localUserId, async (db) => db.query('select 1'));
+        return null;
+      }),
+    ).rejects.toThrow(/nest/i);
+  });
+
+  it('refuses a nested service call too', async () => {
+    await expect(
+      withService(async () => {
+        await withService(async (db) => db.query('select 1'));
+        return null;
+      }),
+    ).rejects.toThrow(/nest/i);
+  });
+
+  it('keeps working after a nested call was refused', async () => {
+    const rows = await withUser(localUserId, (db) =>
+      db.query<{ ok: number }>('select 1 as ok'),
+    );
+    expect(rows[0]?.ok).toBe(1);
+  });
+
+  it('reports the original error when a statement fails, not a rollback error', async () => {
+    await expect(
+      withUser(localUserId, async (db) => db.query('select * from no_such_table')),
+    ).rejects.toThrow(/no_such_table/);
+  });
+});
+
 describe('bootstrap', () => {
   it('applies every migration exactly once', async () => {
     const applied = await withService((db) =>
@@ -333,6 +372,49 @@ describe('project lock', () => {
       ),
     );
     expect(blocked.length).toBeGreaterThan(0);
+
+    await withService((db) =>
+      db.query(
+        `delete from audit_logs
+          where project_id = $1 and action in ('project.unlock_failed', 'project.unlock_blocked')`,
+        [projectId],
+      ),
+    );
+  });
+
+  /**
+   * Guessing the current password through the change form is the same attack
+   * as guessing it through the unlock form — and the more dangerous one, since
+   * success there takes the project over for good. It was unlimited.
+   */
+  it('rate limits guesses made through the change-password form', async () => {
+    await withService((db) =>
+      db.query(
+        `delete from audit_logs
+          where project_id = $1 and action in ('project.unlock_failed', 'project.unlock_blocked')`,
+        [projectId],
+      ),
+    );
+
+    await lockService.unlockProject(projectId, { password: PASSWORD });
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(
+        lockService.changeProjectPassword(projectId, {
+          currentPassword: `wrong ${attempt}`,
+          password: 'a brand new passphrase',
+          confirm: 'a brand new passphrase',
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    }
+
+    await expect(
+      lockService.changeProjectPassword(projectId, {
+        currentPassword: PASSWORD,
+        password: 'a brand new passphrase',
+        confirm: 'a brand new passphrase',
+      }),
+    ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
 
     await withService((db) =>
       db.query(

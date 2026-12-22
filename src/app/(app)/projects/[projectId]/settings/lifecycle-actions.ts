@@ -4,7 +4,11 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { isAppError } from '@/server/errors';
-import { archiveProject, deleteProject, restoreProject } from '@/server/services/projects';
+import {
+  archiveProject,
+  deleteProject,
+  restoreProject,
+} from '@/server/services/project-lifecycle';
 
 /**
  * Project lifecycle actions.

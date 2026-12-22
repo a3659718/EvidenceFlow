@@ -7,6 +7,38 @@ import tseslint from 'typescript-eslint';
  * These rules are what keeps the single-app layout from decaying into a ball of
  * mud, so that `src/modules/*` can later be extracted into packages mechanically.
  */
+/** What no file under src/server may import. */
+const SERVER_LAYER_PATTERNS = [
+  {
+    group: ['@/app', '@/app/*'],
+    message:
+      'The server layer must not import from the app layer; the dependency runs the other way.',
+  },
+  {
+    group: ['@/shared/ui/*', '@/shared/stores/*'],
+    message:
+      'The server layer must not import UI or client stores. Shapes belong in @/shared/types.',
+  },
+];
+
+/** Additionally, what a repository may not import. SQL is the inner ring. */
+const REPOSITORY_PATTERNS = [
+  {
+    group: ['@/server/services', '@/server/services/*'],
+    message:
+      'A repository must not call a service. Move the rule into the service and pass the result in.',
+  },
+  {
+    group: ['@/server/guards', '@/server/guards/*'],
+    message:
+      'A repository must not authorize. Guards run in the service, before the repository is reached.',
+  },
+  {
+    group: ['next/navigation', 'next/headers'],
+    message: 'A repository must not know about the request or the router.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -112,9 +144,42 @@ export default tseslint.config(
     },
   },
 
+  // ------------------------------------------------- server layer boundaries
+  //
+  // The server layer is four rings: repositories own SQL, services own the
+  // rules, guards own authorization, and the app layer owns HTTP and React.
+  // Each may only reach inwards. These rules are what keeps that true; without
+  // them the layering is a diagram in a document that the code slowly stops
+  // matching.
+  //
+  // Note on flat config: for a given rule name, the LAST matching entry wins
+  // outright — entries do not merge. The repository block therefore repeats
+  // the server-wide patterns and must stay after the server-wide block, or its
+  // extra restrictions would be silently discarded.
+  {
+    files: ['src/server/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SERVER_LAYER_PATTERNS }],
+    },
+  },
+  {
+    files: ['src/server/db/repositories/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [...SERVER_LAYER_PATTERNS, ...REPOSITORY_PATTERNS] },
+      ],
+    },
+  },
+
   // Client components must not pull in server-only code.
   {
-    files: ['src/shared/ui/**/*.{ts,tsx}', 'src/shared/providers/**/*.{ts,tsx}'],
+    files: [
+      'src/shared/ui/**/*.{ts,tsx}',
+      'src/shared/providers/**/*.{ts,tsx}',
+      'src/shared/stores/**/*.{ts,tsx}',
+      'src/shared/hooks/**/*.{ts,tsx}',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',

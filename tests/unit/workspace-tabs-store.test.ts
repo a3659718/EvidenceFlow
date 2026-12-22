@@ -280,3 +280,57 @@ describe('hydrating from the server', () => {
     expect(api.getState().locked).toBe(true);
   });
 });
+
+describe('the tab limit is an invariant, not a suggestion', () => {
+  /**
+   * The server validates the stored set with `.max(MAX_TABS)`. A store that can
+   * exceed the limit therefore reaches a state every sync will reject for ever,
+   * and the only symptom is a console warning — the arrangement silently stops
+   * being saved.
+   */
+  it('holds even when every tab is pinned', () => {
+    const api = store();
+    for (let index = 0; index < MAX_TABS; index += 1) {
+      open(api, `t${index}`);
+      const last = api.getState().tabs.at(-1)!;
+      api.getState().togglePin(last.id);
+    }
+    expect(api.getState().tabs).toHaveLength(MAX_TABS);
+
+    open(api, 'one-more');
+
+    expect(api.getState().tabs.length).toBeLessThanOrEqual(MAX_TABS);
+    expect(api.getState().tabs.some((tab) => tab.title === 'one-more')).toBe(true);
+  });
+
+  it('holds after merging a full set from the server', () => {
+    const api = store();
+    open(api, 'local-only');
+
+    api.getState().hydrate({
+      tabs: Array.from({ length: MAX_TABS }, (_, index) => ({
+        id: `server-${index}`,
+        type: 'cases' as const,
+        title: `Server ${index}`,
+        href: `/projects/${PROJECT}/s${index}`,
+        pinned: false,
+      })),
+      activeTabId: 'server-0',
+      locked: false,
+    });
+
+    expect(api.getState().tabs.length).toBeLessThanOrEqual(MAX_TABS);
+  });
+
+  it('holds when reopening closed tabs at the limit', () => {
+    const api = store();
+    for (let index = 0; index < MAX_TABS; index += 1) open(api, `t${index}`);
+
+    const victim = api.getState().tabs[0]!;
+    api.getState().close(victim.id);
+    open(api, 'filler');
+    api.getState().reopenLastClosed();
+
+    expect(api.getState().tabs.length).toBeLessThanOrEqual(MAX_TABS);
+  });
+});

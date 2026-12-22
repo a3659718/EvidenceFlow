@@ -1,17 +1,21 @@
 import 'server-only';
 
-import { serverEnv } from '@/server/env';
 import { getLocalDatabase } from '@/server/db/local-database';
+import { rollbackQuietly, runExclusive } from '@/server/db/connection';
+import { serverEnv } from '@/server/env';
 import { readUnlockTokens } from '@/server/security/unlock-cookie';
 
 /**
  * Database access.
  *
- * Every read and write goes through one of the two helpers below, and only
+ * Every read and write goes through one of the helpers below, and only
  * `src/server/**` and `src/app/api/**` may import them (enforced in
  * eslint.config.mjs). `withUser` runs inside a transaction as the
  * `authenticated` role with the caller's claims, so row-level security applies
  * to application queries the same way it applies in the security test suite.
+ *
+ * None of these may be called from inside another one — see
+ * `@/server/db/connection`, which refuses it rather than deadlocking.
  */
 
 export interface DbSession {
@@ -20,18 +24,7 @@ export interface DbSession {
   maybeOne<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T | null>;
 }
 
-/**
- * PGlite is a single connection, so overlapping requests would otherwise
- * interleave statements from different transactions. Work is serialized here;
- * the hosted driver will use a pool instead and can drop this.
- */
-let tail: Promise<unknown> = Promise.resolve();
-
-function serialize<T>(work: () => Promise<T>): Promise<T> {
-  const result = tail.then(work, work);
-  tail = result.catch(() => undefined);
-  return result;
-}
+export { NestedDatabaseCallError } from '@/server/db/connection';
 
 function sessionFor(run: DbSession['query']): DbSession {
   return {
@@ -81,31 +74,35 @@ export async function withUser<T>(
   assertLocalDriver();
   const { db } = await getLocalDatabase();
 
+  // Read before taking the connection: `cookies()` is async, and holding the
+  // queue while waiting on anything but the database starves every other
+  // request.
   const unlockTokens = await presentedUnlockTokens();
 
-  return serialize(async () => {
+  return runExclusive(async () => {
+    const run: DbSession['query'] = async (sql, params = []) =>
+      (await db.query(sql, params)).rows as never;
+
     await db.exec('begin');
     try {
-      await db.query('select set_config($1, $2, true)', [
+      await run('select set_config($1, $2, true)', [
         'request.jwt.claims',
         JSON.stringify({ sub: userId, role: 'authenticated' }),
       ]);
       // Read back by app.presented_unlock_tokens(); `true` scopes it to this
       // transaction, so it cannot leak into the next request's queries.
-      await db.query('select set_config($1, $2, true)', [
+      await run('select set_config($1, $2, true)', [
         'app.unlock_tokens',
         unlockTokens.join(','),
       ]);
       await db.exec('set local role authenticated');
 
-      const result = await fn(
-        sessionFor(async (sql, params = []) => (await db.query(sql, params)).rows as never),
-      );
+      const result = await fn(sessionFor(run));
 
       await db.exec('commit');
       return result;
     } catch (error) {
-      await db.exec('rollback');
+      await rollbackQuietly((sql) => db.exec(sql));
       throw error;
     }
   });
@@ -122,7 +119,7 @@ export async function withService<T>(fn: (db: DbSession) => Promise<T>): Promise
   assertLocalDriver();
   const { db } = await getLocalDatabase();
 
-  return serialize(() =>
+  return runExclusive(() =>
     fn(sessionFor(async (sql, params = []) => (await db.query(sql, params)).rows as never)),
   );
 }
@@ -139,7 +136,7 @@ export async function withServiceTransaction<T>(
   assertLocalDriver();
   const { db } = await getLocalDatabase();
 
-  return serialize(async () => {
+  return runExclusive(async () => {
     await db.exec('begin');
     try {
       const result = await fn(
@@ -148,7 +145,7 @@ export async function withServiceTransaction<T>(
       await db.exec('commit');
       return result;
     } catch (error) {
-      await db.exec('rollback');
+      await rollbackQuietly((sql) => db.exec(sql));
       throw error;
     }
   });

@@ -4,6 +4,27 @@
 
 ## [Unreleased]
 
+### Fixed — 潛在缺陷清查 (2026-12-23)
+
+六個已經在程式碼裡、但還沒有人撞上的缺陷。每一個都先寫了會失敗的測試再修。
+
+- **巢狀資料庫呼叫會讓整個行程停止服務。** `withUser` / `withService` 共用一條序列化佇列；從其中一個的 callback 裡再呼叫一次，內層會等一個只有外層能讓出的位置。實測結果是 `HUNG / QUEUE-DEAD`：不只該次請求永遠卡住，**之後每一個資料庫請求也跟著卡死**，而且不留下任何錯誤。現在以 `AsyncLocalStorage` 辨識真正的巢狀（而非「另一個請求剛好在跑」），直接丟出說明清楚的錯誤。新增 `src/server/db/connection.ts`。
+- **ROLLBACK 失敗會蓋掉真正的錯誤。** 「relation does not exist」會變成某個連線層的訊息，真正的原因消失。改為吞掉 rollback 的錯誤、保留原始錯誤。
+- **變更／移除專案密碼沒有次數限制。** 兩者都要求輸入當前密碼，因此都是猜測密碼的管道 —— 而且比解鎖更有價值，猜中等於永久接管專案。原本只有解鎖路徑受限。三個表單現在共用同一個計數器。
+- **分頁上限在全部釘選時會被突破。** 伺服器以 `.max(24)` 驗證，所以超過上限的 store 會進入**之後每次同步都被拒絕**的狀態，唯一徵兆是 console 的一行警告 —— 使用者的分頁配置從此靜靜地不再儲存。上限改為每次變更後強制的不變量；hydrate 合併與「重新開啟」也一併受約束。
+- **分頁列的「+」選單用的是 `<a>`，每次開新分頁都整頁重新載入**，丟掉 client router 狀態並重新下載整個應用程式。改為 `<Link>`。
+- **分頁列用 `role="tablist"` / `role="tab"` 但沒有任何 `tabpanel`。** ARIA 的 tab 模式描述的是在同一頁內切換面板的控制項，每個 tab 必須擁有一個 panel；這裡的分頁是導航到不同路由、不擁有任何東西。對螢幕閱讀器宣告一個不存在的關係，比不宣告更糟。改為 navigation landmark + 連結 + `aria-current="page"`。
+
+### Changed — 架構整理 (2026-12-23)
+
+- **伺服器層的分層改由 ESLint 強制**：repository 不得呼叫 service 或 guard、不得認識 `next/headers`；`src/server/**` 不得 import app 層或前端 UI／store。加完規則後故意違反了一次確認它真的會叫 —— 第一版因為 flat config「同名規則後者整個取代前者」而靜靜失效。
+- `src/server/db/connection.ts`：連線佇列與巢狀偵測從 `db/index.ts` 分出來。那是唯一能讓整個伺服器停擺的地方，值得單獨閱讀。
+- `src/server/services/project-lock.ts`（410 行）依「管理密碼」與「使用密碼」拆為 `password.ts` / `unlock.ts` / `internals.ts`。共用的 rate limiter 現在只有一份 —— 這也是上面那個漏洞能被看出來的原因。
+- `src/server/services/project-lifecycle.ts`：封存／回復／刪除從讀取用的 `projects.ts` 分出。產品裡唯一會銷毀東西的操作，它的保護規則應該放在一起讀。
+- `tabs-provider.tsx`（307 行）拆為 `tabs-provider`（接上 React 樹）、`use-tab-persistence`（接上 IndexedDB 與伺服器，時序陷阱集中於此）、`register-tab`（頁面宣告自己的分頁）。
+- `src/shared/utils/route.ts`：Next 沒有公開 typed routes 的型別，所以執行期驗證過的路徑仍需轉型。轉型集中在一處並說明理由，取代散落各處的 `as never`。
+- `docs/DEPLOYMENT.md §1.1`：說明「推上 GitHub 之後能不能用網址打開」—— 不能，以及為什麼現階段**不應該**公開部署（沒有登入，任何知道網址的人都會直接以那個身分看到全部資料）。
+
 ### Added — Phase 1 · M5: Multi-tab Workspace Shell (2026-12-23)
 
 **分頁是導覽狀態，不是第二套渲染系統**

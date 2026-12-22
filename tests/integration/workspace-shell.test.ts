@@ -16,6 +16,7 @@ process.env.EF_LOCAL_SEED = 'true';
 const { getLocalDatabase } = await import('@/server/db/local-database');
 const { withService } = await import('@/server/db');
 const projectService = await import('@/server/services/projects');
+const lifecycle = await import('@/server/services/project-lifecycle');
 const caseService = await import('@/server/services/cases');
 const lockService = await import('@/server/services/project-lock');
 const tabService = await import('@/server/services/workspace-tabs');
@@ -208,7 +209,7 @@ describe('dashboard', () => {
 
 describe('project lifecycle', () => {
   it('archives a project out of the default list and back again', async () => {
-    await projectService.archiveProject(scratchId);
+    await lifecycle.archiveProject(scratchId);
 
     const active = await projectService.getProjectListView();
     expect(active.projects.some((item) => item.id === scratchId)).toBe(false);
@@ -217,7 +218,7 @@ describe('project lifecycle', () => {
     const archived = await projectService.getProjectListView({ status: 'archived' });
     expect(archived.projects.some((item) => item.id === scratchId)).toBe(true);
 
-    await projectService.restoreProject(scratchId);
+    await lifecycle.restoreProject(scratchId);
     const restored = await projectService.getProjectListView();
     expect(restored.projects.some((item) => item.id === scratchId)).toBe(true);
   });
@@ -226,7 +227,7 @@ describe('project lifecycle', () => {
     const projectId = await newProject('Delete guard');
 
     await expect(
-      projectService.deleteProject(projectId, 'something else'),
+      lifecycle.deleteProject(projectId, 'something else'),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED', message: 'confirmationMismatch' });
 
     const list = await projectService.getProjectListView();
@@ -240,7 +241,7 @@ describe('project lifecycle', () => {
     )!;
     await caseService.createCaseInProject({ projectId, name: 'Goes with it' });
 
-    await projectService.deleteProject(projectId, project.name);
+    await lifecycle.deleteProject(projectId, project.name);
 
     const list = await projectService.getProjectListView({ status: 'all' });
     expect(list.projects.some((item) => item.id === projectId)).toBe(false);
@@ -277,18 +278,18 @@ describe('project lifecycle', () => {
     });
     await lockService.lockProjectNow(projectId);
 
-    await expect(projectService.archiveProject(projectId)).rejects.toMatchObject({
+    await expect(lifecycle.archiveProject(projectId)).rejects.toMatchObject({
       code: 'PROJECT_LOCKED',
     });
     await expect(
-      projectService.deleteProject(projectId, project.name),
+      lifecycle.deleteProject(projectId, project.name),
     ).rejects.toMatchObject({ code: 'PROJECT_LOCKED' });
   });
 
   it('writes an audit entry for each lifecycle change', async () => {
     const projectId = await newProject('Audited');
-    await projectService.archiveProject(projectId);
-    await projectService.restoreProject(projectId);
+    await lifecycle.archiveProject(projectId);
+    await lifecycle.restoreProject(projectId);
 
     const entries = await withService((db) =>
       db.query<{ action: string }>(
