@@ -108,3 +108,32 @@ test.describe('document viewer', () => {
     await expect(page.getByRole('region', { name: '引用' })).toContainText('尚未建立引用');
   });
 });
+
+test.describe('document processing', () => {
+  test('extracts the text after upload and reports it in the queue', async ({ page }) => {
+    await createProject(page, `E2E Ingest ${Date.now()}`);
+    await uploadAndOpen(page, 'ingest.pdf', 'Searchable evidence body');
+
+    // Back to the list, where the queue panel lives.
+    await openProjectSection(page, /證據/);
+
+    // The upload runs the queue once, so the record should already be done.
+    await expect(page.getByRole('table')).toContainText('已完成');
+    await expect(page.getByText(/佇列中 0 件/)).toBeVisible();
+
+    // And the panel is honest about why a button exists at all.
+    await expect(page.getByText(/目前沒有背景工作程序/)).toBeVisible();
+  });
+
+  test('exports the evidence manifest as CSV', async ({ page }) => {
+    await createProject(page, `E2E Manifest ${Date.now()}`);
+    await uploadAndOpen(page, 'manifest.pdf', 'Manifest row');
+    await openProjectSection(page, /證據/);
+
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: '匯出 CSV 清冊' }).click();
+    const file = await download;
+
+    expect(file.suggestedFilename()).toMatch(/^evidence-.*\.csv$/);
+  });
+});

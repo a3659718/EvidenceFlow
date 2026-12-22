@@ -1,6 +1,6 @@
 # EvidenceFlow — Acceptance Criteria
 
-版本：0.7（M7）／最後更新：2026-12-23
+版本：0.8（M8）／最後更新：2026-12-23
 
 每項驗收條件均以 **可執行測試** 或 **可重現的操作步驟** 定義。「看起來有畫面」不算通過。
 
@@ -78,6 +78,22 @@
 | 鎖定專案不以 0 取代統計數字 | ✅ | `integration/server-stack.test.ts` |
 | 只知年份的日期不補成完整日期 | ✅ | `integration/server-stack.test.ts`、`e2e/projects.spec.ts` |
 | 認證 | ⬜ | 本機替身，非登入（K9）。M2b 需要 Supabase 專案 |
+
+**M8 追加的驗證**
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| 單一文件失敗不影響其他文件 | ✅ | `integration/ingest.test.ts`:損毀 PDF 與正常 PDF 同批,前者 `failed`、後者 `completed` |
+| 狀態機所有轉換有測試 | ✅ | `unit/chunking.test.ts` 窮舉 5×5 種組合,並確認 `succeeded`/`cancelled` 為終態 |
+| 一個 chunk 絕不跨頁 | ✅ | `unit/chunking.test.ts`;跨頁的 chunk 只能說「大約在第 11 頁」,那不是引用 |
+| chunk 之間重疊,邊界上的句子仍找得到 | ✅ | `unit/chunking.test.ts` |
+| 無空白的中文文本仍能切分且不無限迴圈 | ✅ | `unit/chunking.test.ts` |
+| 擷取的文字可被全文檢索找到 | ✅ | `integration/ingest.test.ts` 經 `app.search_chunks_fulltext` |
+| 重新處理會取代而非重複 | ✅ | `integration/ingest.test.ts` |
+| 同一個 job 不會被認領兩次 | ✅ | `integration/ingest.test.ts`(`for update skip locked`) |
+| worker 死掉的 job 會回到佇列 | ✅ | `integration/ingest.test.ts` |
+| 掃描件標為「需人工審查」而非「空白」 | ✅ | `integration/ingest.test.ts`;「找不到文字」與「沒有文字可找」是兩回事 |
+| CSV 匯出有 injection 防護 | ✅ | `=`/`+`/`-`/`@` 開頭的值加前置單引號;清冊正是會被直接用 Excel 打開的檔案 |
 
 **M7 追加的驗證**
 

@@ -177,7 +177,8 @@
     "noFile": "No file yet",
     "noFileHint": "This record holds metadata only; file upload lands in M6.",
     "download": "Download",
-    "sizeColumn": "Size"
+    "sizeColumn": "Size",
+    "exportCsv": "Export CSV manifest"
   },
   "verification": {
     "verified": "Verified",
@@ -375,5 +376,14 @@
       "NOT_FOUND": "That record was not found.",
       "VALIDATION_FAILED": "That input is not valid."
     }
+  },
+  "processingQueue": {
+    "heading": "Document processing",
+    "summary": "{queued} queued, {failed} failed.",
+    "run": "Run the queue",
+    "result": "{succeeded} done, {failed} failed.",
+    "runFailed": "Processing could not start. Try again.",
+    "jobFailed": "Failed:",
+    "noWorkerNotice": "There is no background worker yet, so processing runs on the server when you press this. An upload runs it once automatically."
   }
 }

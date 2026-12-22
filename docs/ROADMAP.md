@@ -47,6 +47,7 @@
 - PGlite 測試環境：套用真實 migration 後以 `authenticated` 角色直接查資料庫
 - **DoD 達成**：`npm run test:security` 通過，涵蓋租戶隔離、專案鎖定、檢索外洩、seed 正確性
 - M3 追加 `0014`：修正 `insert ... returning` 被 SELECT policy 拒絕（PostgREST 一律加 RETURNING，雲端同樣受影響）
+- M8 追加 `0018`:`app.claim_analysis_job()` 以 `for update skip locked` 認領工作,以及卡住 job 的回收
 - M7 追加 `0017`:同一個錯誤的第三次 —— 0012 產生的 29 張專案層資料表 SELECT policy 都以 `deleted_at is null` 結尾,使得**所有**資料表的軟刪除都無法執行
 - M5 追加 `0016`:讓軟刪除成為可能（SELECT policy 會套用在 UPDATE 的**新資料列**上），並讓已刪除專案的內容對所有人消失
 - M4 追加 `0015`：`app.is_project_unlocked()` 改為同時檢查請求送出的解鎖 token 與閒置時間；新增 `app.presented_unlock_tokens()`、`app.revoke_unlock_sessions()` 與 `projects_lock_requires_password` trigger
@@ -104,11 +105,13 @@
 - **DoD 達成**:原始檔雜湊在註解後不變(直接比對磁碟位元組與上傳時記錄的 sha256);215 項 vitest + 66 項 Playwright 通過
 - **未完成**:縮圖、頁內搜尋、由選取建立實體／事件／AI 提問(需 M9 以後);非 PDF 型別沒有內建檢視器(介面明說並提供下載)
 
-### M8 — 文件處理管線（約 1 週）
-- Job queue（`FOR UPDATE SKIP LOCKED`）、狀態機、進度、取消、重試、批次
-- 文字擷取、page-aware chunking、頁面儲存
-- 證據清冊匯出（CSV／PDF）
-- **DoD**：單一文件失敗不影響專案其他功能；狀態機所有轉換有測試
+### M8 — 文件處理管線 ✅ 已完成（無背景工作程序）
+- Job queue:`for update skip locked` 在 SQL 函式中完成認領(migration `0018`),兩個 worker 不會拿到同一個 job;卡住的 job 逾時後自動回到佇列
+- 狀態機寫成資料(`src/shared/types/job.ts`),**所有轉換都有窮舉測試**;`succeeded` 與 `cancelled` 為終態
+- PDF 文字擷取(PDF.js legacy build,Node 端)、**page-aware chunking**(一個 chunk 絕不跨頁,所以引用能明確指出頁次)、頁面與 chunk 分別儲存
+- 證據清冊 CSV 匯出,含 CSV injection 防護與 UTF-8 BOM
+- **DoD 達成**:損毀的 PDF 只讓自己那一個 job 失敗,同批其他文件照常完成(有測試);235 項 vitest + 70 項 Playwright 通過
+- **未完成**:**沒有背景工作程序** —— 處理由瀏覽器在上傳後或按下按鈕時觸發(K27);清冊的 PDF 匯出;OCR(M12)
 
 ---
 

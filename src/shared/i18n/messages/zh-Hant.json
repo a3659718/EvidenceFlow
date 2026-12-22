@@ -177,7 +177,8 @@
     "noFile": "尚未有檔案",
     "noFileHint": "此筆證據只有詮釋資料；檔案上傳在 M6 實作。",
     "download": "下載",
-    "sizeColumn": "檔案大小"
+    "sizeColumn": "檔案大小",
+    "exportCsv": "匯出 CSV 清冊"
   },
   "verification": {
     "verified": "已核實",
@@ -375,5 +376,14 @@
       "NOT_FOUND": "找不到這筆資料。",
       "VALIDATION_FAILED": "內容不符合規則。"
     }
+  },
+  "processingQueue": {
+    "heading": "文件處理",
+    "summary": "佇列中 {queued} 件,失敗 {failed} 件。",
+    "run": "處理佇列",
+    "result": "完成 {succeeded} 件,失敗 {failed} 件。",
+    "runFailed": "處理未能啟動,請再試一次。",
+    "jobFailed": "失敗:",
+    "noWorkerNotice": "目前沒有背景工作程序,處理在你按下按鈕時於伺服器執行。上傳後會自動跑一次。"
   }
 }

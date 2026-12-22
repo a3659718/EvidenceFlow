@@ -8,7 +8,7 @@ EvidenceFlow — AI Investigation & Evidence Intelligence Platform
 
 ---
 
-## ⚠️ 目前狀態：Phase 1 完成 · Phase 2 · M6、M7 完成
+## ⚠️ 目前狀態：Phase 1 完成 · Phase 2 完成（M6、M7、M8）
 
 **應用程式骨架 ＋ 完整資料庫與權限層 ＋ 專案／案件／證據管理 ＋ 專案密碼鎖 ＋ 多分頁工作區 ＋ 證據檔案上傳 ＋ 完整設計文件。**
 
@@ -18,6 +18,7 @@ EvidenceFlow — AI Investigation & Evidence Intelligence Platform
 - 專案有多分頁工作區：**分頁就是它要開啟的路由**，因此不存在「打開後是佔位內容」的分頁；配置寫入 IndexedDB 並同步到資料庫，換台裝置也還原。
 - 可以上傳證據檔案（PDF／圖片／文字，單檔上限 100 MB）。**檔案類型以內容判斷,不以副檔名為準**；相同內容不重複儲存；檔案寫在 `.evidenceflow/files`,不進版本控制。
 - 上傳的 PDF 可以直接在瀏覽器中開啟、選取文字、建立高亮與引用。**原始檔不會被修改** —— 高亮是文件旁邊的資料列,有測試直接比對註解前後的檔案雜湊。
+- 上傳的 PDF 會自動擷取文字、分頁、分塊並建立全文索引。**一個讀不了的檔案只讓自己失敗**,同批其他文件照常完成。掃描件會標記為「需人工審查」並說明需要 OCR,而不是假裝它是空白文件。
 - `npm run test:security` 會套用全部 migration，並以 `authenticated` 角色直接驗證 RLS 政策。
 
 > **認證尚未實作。** 本機驅動以設定檔指定的單一身分回應所有請求：沒有註冊、沒有密碼驗證、沒有工作階段。
@@ -73,8 +74,9 @@ Phase 0 的設計文件：
 | Evidence Library 篩選／排序／標籤／metadata 編輯、證據↔案件關聯 | ⬜ | M7 |
 | PDF Viewer、高亮註解、引用建立與跳轉 | ✅ | M7 |
 | 縮圖、頁內搜尋 | ⬜ | 未排程 |
-| 文件處理管線（狀態機、重試、批次） | ⬜ | M8 |
-| 證據清冊匯出 | ⬜ | M8 |
+| 文件處理管線（Job queue、文字擷取、page-aware chunking） | ✅ | M8 |
+| 證據清冊 CSV 匯出 | ✅ | M8 |
+| 背景工作程序（目前由瀏覽器觸發處理） | ⬜ | 需雲端排程 |
 
 ### Phase 3 — AI Intelligence
 | 功能 | 狀態 | Milestone |

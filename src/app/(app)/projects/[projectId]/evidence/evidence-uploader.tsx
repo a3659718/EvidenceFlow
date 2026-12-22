@@ -62,6 +62,7 @@ export function EvidenceUploader({ projectId }: { projectId: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [dragging, setDragging] = useState(false);
   const busy = useRef(false);
+  const pendingQueue = useRef<Item[]>([]);
 
   const update = useCallback((id: string, state: ItemState) => {
     setItems((current) =>
@@ -121,24 +122,45 @@ export function EvidenceUploader({ projectId }: { projectId: string }) {
   );
 
   const drain = useCallback(
-    async (queue: Item[]) => {
+    async (added: Item[]) => {
+      // New files join the batch that is already running rather than being
+      // dropped. Returning early here used to lose them: after the last file
+      // was sent the loop still had the processing request to make, so a
+      // second drop a moment later found `busy` set and did nothing at all.
+      pendingQueue.current.push(...added);
       if (busy.current) return;
       busy.current = true;
 
       try {
-        // Sequential on purpose: twenty parallel uploads would compete for the
-        // same connection and make every progress bar useless.
-        for (const item of queue) {
-          await send(item);
+        // The outer loop is what picks up files dropped while the processing
+        // request was in flight, without this callback having to call itself.
+        while (pendingQueue.current.length > 0) {
+          // Sequential on purpose: twenty parallel uploads would compete for
+          // the same connection and make every progress bar useless.
+          while (pendingQueue.current.length > 0) {
+            const item = pendingQueue.current.shift();
+            if (!item) break;
+            await send(item);
+          }
+
+          // Nothing processes queued work on its own yet, so the upload asks
+          // once. A failure here is not an upload failure: the files are
+          // stored, and the queue can be run again from the panel below.
+          try {
+            await fetch(`/api/projects/${projectId}/jobs/run`, { method: 'POST' });
+          } catch {
+            // Reported by the processing panel, which reads the queue itself.
+          }
+
+          // The list behind this form is server-rendered, so it only changes
+          // once the server is asked again.
+          router.refresh();
         }
-        // The list behind this form is server-rendered, so it only changes
-        // once the server is asked again.
-        router.refresh();
       } finally {
         busy.current = false;
       }
     },
-    [router, send],
+    [projectId, router, send],
   );
 
   const accept = useCallback(

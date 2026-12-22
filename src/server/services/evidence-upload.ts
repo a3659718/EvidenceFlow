@@ -8,6 +8,7 @@ import {
   insertUploadedEvidence,
   readFileLocation,
 } from '@/server/db/repositories/evidence-files';
+import { enqueueIngestJob } from '@/server/db/repositories/jobs';
 import { getProject } from '@/server/db/repositories/projects';
 import { AppError } from '@/server/errors';
 import { requireProjectWriter, requireUnlocked, requireUser } from '@/server/guards';
@@ -101,6 +102,15 @@ export async function uploadEvidenceFile(input: UploadInput): Promise<UploadOutc
       fileSize: stored.size,
       sha256: stored.sha256,
       storagePath: key,
+    });
+
+    // Queued rather than extracted inline: a 300-page PDF would otherwise
+    // hold the upload request open, and a failure there would look like the
+    // upload itself failing. The job is claimed and run separately.
+    await enqueueIngestJob(access.identity.userId, {
+      workspaceId,
+      projectId: input.projectId,
+      evidenceId: record.evidenceId,
     });
 
     await recordAudit({
